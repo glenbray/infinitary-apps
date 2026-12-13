@@ -80,8 +80,8 @@ const get = name => args[args.indexOf(name) + 1];
 // A setting the command passes, or else the app target's own: its configurations come first in the project.
 const setting = name => args.find(arg => arg.startsWith(name + '='))?.slice(name.length + 1) ??
   fs.readFileSync('ios/project.pbxproj', 'utf8').match(new RegExp(name + ' = ([^;]+);'))?.[1];
-// The archive check's reads of the built binaries, answered with otool's own readings of this project's
-// builds with and without the run paths. They reach no Apple service, so the trace leaves them out.
+// The archive check's otool -l reads, answered from cut-down readings of Xcode 26.6 simulator builds without
+// and with the run paths. They reach no Apple service, so the trace leaves them out.
 if (tool === 'xcrun' && args[0] === 'otool') {
   const build = process.env.FAIL_AT === 'run-path' ? 'main' : 'fixed';
   process.stdout.write(fs.readFileSync(path.join(process.env.OTOOL_READINGS, build, path.basename(args[2]) + '.txt'), 'utf8'));
@@ -378,7 +378,7 @@ describe("the TestFlight release command", () => {
     "part-version",
     // INF-7417: a widget part whose build differs from the app's.
     "widget-version",
-    // Issue 1308: an app and extensions built without run paths to Frameworks close at launch on iOS 18.
+    // Issue 1308: an app and widget built with no run path to the Span library they load from the bundle.
     "run-path",
     "export",
     "no-ipa",

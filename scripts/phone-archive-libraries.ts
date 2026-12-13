@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,12 +22,14 @@ function loadCommands(listing: string) {
 
 /**
  * Each library the app or an extension expects inside the app bundle and cannot find there.
- * A missing one ends the launch on any iOS version that does not carry it, which a simulator of a
- * newer iOS cannot show: iOS 26 has Span built in, while iOS 18 needs the app's own copy.
+ * On an iOS version that does not carry a missing one, a strong load ends the launch and a weak one fails
+ * at first use. A simulator of a newer iOS cannot show either: iOS 26 has Span built in, while iOS 18
+ * needs the app's own copy.
  */
 export function missingLibraries(app: string, listing: (binary: string) => string): string[] {
-  const parts = [app, ...["InfinitaryNotifications", "InfinitaryWidget"].map((name) =>
-    join(app, "PlugIns", `${name}.appex`))];
+  const plugIns = join(app, "PlugIns");
+  const parts = [app, ...readdirSync(plugIns).filter((entry) => entry.endsWith(".appex"))
+    .map((entry) => join(plugIns, entry))];
   return parts.flatMap((part) => {
     const name = basename(part).replace(/\.\w+$/, "");
     const { libraries, runPaths } = loadCommands(listing(join(part, name)));
