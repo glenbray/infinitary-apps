@@ -19,7 +19,9 @@ function builtApp(files: string[]) {
   return app;
 }
 
-const extensions = ["InfinitaryNotifications", "InfinitaryWidget"].map((name) => `PlugIns/${name}.appex/Info.plist`);
+const extensions = ["InfinitaryNotifications", "InfinitaryWidget"].map(
+  (name) => `PlugIns/${name}.appex/Info.plist`,
+);
 const span = "Frameworks/libswiftCompatibilitySpan.dylib";
 const cannot = (part: string) =>
   `${part} cannot load @rpath/libswiftCompatibilitySpan.dylib: no run path of it holds that file in the app.`;
@@ -34,7 +36,8 @@ describe("the built phone app's own libraries", () => {
 
   it("checks an extension the project gains later", () => {
     const later = builtApp([span, ...extensions, "PlugIns/InfinitaryShare.appex/Info.plist"]);
-    const asWidget = (binary: string) => reading("main")(binary.replace(/InfinitaryShare$/, "InfinitaryWidget"));
+    const asWidget = (binary: string) =>
+      reading("main")(binary.replace(/InfinitaryShare$/, "InfinitaryWidget"));
     expect(missingLibraries(later, asWidget)).toContain(cannot("InfinitaryShare"));
   });
 
