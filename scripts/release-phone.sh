@@ -89,6 +89,8 @@ for folder, identifier, label in [('InfinitaryNotifications', 'com.getinfinitary
             raise SystemExit(label + ' part identity mismatch: ' + name)
 print('Archived Infinitary with the requested version, build and phone icon.')
 PY
+# An extension or app without a run path to its Swift back-deployment libraries closes at launch on iOS 18.
+node scripts/phone-archive-libraries.ts "$archive/Products/Applications/Infinitary.app"
 
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$export_path" \
   -exportOptionsPlist ios/ExportOptions.plist -allowProvisioningUpdates \

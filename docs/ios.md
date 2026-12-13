@@ -1237,6 +1237,7 @@ Install-time checks use a scratch HOME and an empty local-signing directory, as 
 
 `scripts/release-phone.sh` uses ordinary Xcode automatic signing on the existing Mac runner with the same Apple team and App Store Connect API key as other apps on that team.
 It signs the app, its notification part and its widget part, each with the identifier its target names, and refuses an archive whose notification or widget part does not carry that identifier and the app's version and build.
+It also refuses an archive in which the app or a part cannot find a library it loads from its own bundle (`scripts/phone-archive-libraries.ts`): iOS 18 has no Span library of its own, so each target's run paths reach the app's `Frameworks` folder.
 This CI path is captain-approved; it is not permission for a crewmate to sign locally or inspect the person's keychains.
 There are no explicit `security`, Keychain or `codesign` commands; Xcode may reuse an existing development certificate rather than create one.
 After a confirmed upload, `scripts/phone-certificates.ts` lists safe cleanup candidates inside the release command.

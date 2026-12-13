@@ -34,6 +34,7 @@ async function runRelease(failure = "", overrides: Partial<Record<string, string
     "release-phone.sh",
     "phone-release.ts",
     "phone-release-archive.ts",
+    "phone-archive-libraries.ts",
     "phone-certificates.ts",
   ])
     copyFileSync(resolve("scripts", file), join(root, "scripts", file));
@@ -79,6 +80,13 @@ const get = name => args[args.indexOf(name) + 1];
 // A setting the command passes, or else the app target's own: its configurations come first in the project.
 const setting = name => args.find(arg => arg.startsWith(name + '='))?.slice(name.length + 1) ??
   fs.readFileSync('ios/project.pbxproj', 'utf8').match(new RegExp(name + ' = ([^;]+);'))?.[1];
+// The archive check's reads of the built binaries, answered with otool's own readings of this project's
+// builds with and without the run paths. They reach no Apple service, so the trace leaves them out.
+if (tool === 'xcrun' && args[0] === 'otool') {
+  const build = process.env.FAIL_AT === 'run-path' ? 'main' : 'fixed';
+  process.stdout.write(fs.readFileSync(path.join(process.env.OTOOL_READINGS, build, path.basename(args[2]) + '.txt'), 'utf8'));
+  process.exit(0);
+}
 const entry = {tool, args};
 const key = get('-authenticationKeyPath');
 if (args.includes('-authenticationKeyPath')) {
@@ -116,6 +124,9 @@ if (args[0] === 'archive') {
   const folder = path.join(get('-archivePath'), 'Products/Applications/Infinitary.app');
   fs.mkdirSync(folder, {recursive: true});
   fs.writeFileSync(path.join(folder, 'Info.plist'), info);
+  fs.mkdirSync(path.join(folder, 'Frameworks'));
+  fs.writeFileSync(path.join(folder, 'Frameworks/libswiftCompatibilitySpan.dylib'), 'stand-in library');
+  fs.writeFileSync(path.join(folder, 'Infinitary'), 'stand-in executable');
   // Each embedded part, from its own metadata and its target's own identifier in the project.
   const project = fs.readFileSync('ios/project.pbxproj', 'utf8');
   for (const [plist, appex, failure] of [['NotificationsInfo.plist', 'InfinitaryNotifications', 'part-version'], ['WidgetInfo.plist', 'InfinitaryWidget', 'widget-version']]) {
@@ -126,6 +137,7 @@ if (args[0] === 'archive') {
     if (fail === failure) part = part.replace(setting('CURRENT_PROJECT_VERSION'), '1');
     fs.mkdirSync(path.join(folder, 'PlugIns/' + appex + '.appex'), {recursive: true});
     fs.writeFileSync(path.join(folder, 'PlugIns/' + appex + '.appex/Info.plist'), part);
+    fs.writeFileSync(path.join(folder, 'PlugIns/' + appex + '.appex/' + appex), 'stand-in executable');
   }
 } else if (args[0] === '-exportArchive') {
   if (fail === 'export') process.exit(8);
@@ -167,6 +179,7 @@ if (args[0] === 'archive') {
     APP_STORE_CONNECT_ISSUER_ID: "11111111-2222-3333-4444-555555555555",
     APP_STORE_CONNECT_API_KEY: Buffer.from(privatePem).toString("base64"),
     TRACE: join(root, "trace.jsonl"),
+    OTOOL_READINGS: resolve("tests/fixtures/phone-otool"),
     FAIL_AT: failure,
     ...overrides,
   };
@@ -365,6 +378,8 @@ describe("the TestFlight release command", () => {
     "part-version",
     // INF-7417: a widget part whose build differs from the app's.
     "widget-version",
+    // Issue 1308: an app and extensions built without run paths to Frameworks close at launch on iOS 18.
+    "run-path",
     "export",
     "no-ipa",
     "two-ipas",

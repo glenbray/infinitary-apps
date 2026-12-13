@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "ios18-launch-crash",
+      "kind": "fix",
+      "area": "devices",
+      "title": "The iPhone and iPad app no longer closes as it opens on iOS 18",
+      "body": "On an iPhone or iPad running iOS 18, the app could close the moment you opened it, and its Home Screen widget failed the same way. The app and its widget now find a library iOS 18 does not include.",
+      "noPicture": "The fix is in how the app loads at launch; no view changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}
