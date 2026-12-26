@@ -106,6 +106,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Each key's count is read from the store by the character's own drawing frame (`Firstmate`'s `kick` as a reader), not passed down as a prop (INF-1073); the listening rings stand still, so it draws nothing today.
   `tests/browser/typing-stage.test.tsx` holds this by count, never by time: the browser's call counters say how often `HomeMate` and `Firstmate` ran while a sentence was typed, so a busy machine cannot fail it.
   Stack visibility is `reconcileStack` in `src/renderer/src/app/stack.ts`: arrivals keep local selection, project focus holds other projects back, and every snapshot applies the card owner's exact released-update seen marks, with this window's own reported sightings drawn over them as read until the owner's mark comes back (the intent table's `seen`, `src/shared/intents.ts`).
+  A card put aside, brought back, closed or read by Got it moves at the press the same way, before its owner answers (`cardMoves.ts`; `docs/view.md`, "A card moves at the press").
   Reading, elapsed time and paging never hide notes; only ordinary lifecycle actions remove them.
   The card layer (`CardLayer`) reports a sighting after its shown document draws in a foreground window, and reconnect waits for fresh state before reporting again.
   A sighting the owner does not take goes again, after 2, 5 and 15 seconds and then every 30, for as long as the same update stays drawn in front with someone there (`sendUntilTaken`, `useSeenReport.ts`).

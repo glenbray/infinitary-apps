@@ -16,7 +16,16 @@ import {
 } from "../cards/cardReadingPlace";
 import { requestCharacterNotice } from "../character/emoteSignal";
 import { changesOff } from "../devices/viewWords";
-import { leaveCard } from "./cardActions";
+import { leaveCard, leaveIntentOf, leaveKind } from "./cardActions";
+import {
+  type CardMove,
+  type CardMoveIntent,
+  confirmMove,
+  drawMoves,
+  heldCardIds,
+  moveCard,
+  unsettledMoves,
+} from "./cardMoves";
 import { readCardsAgain } from "./cardsReadAgain";
 import { forgetConversationVisit } from "./conversationVisit";
 import { pressesSoFar } from "./presses";
@@ -257,7 +266,8 @@ export type StackSlice = {
   focusCard: (cardId: string, since?: number) => boolean;
   /**
    * Applies a cards list: the owner's (the default), whose evidence settles
-   * the window's seen intents, or the window's own drawn list again.
+   * the window's seen intents and card moves, or the window's own drawn
+   * list again.
    */
   applyCards: (cards: Card[], from?: "owner" | "window") => void;
   /**
@@ -267,7 +277,7 @@ export type StackSlice = {
    * Window memory only.
    */
   seenIntents: SeenIntent[];
-  /** The owner's last cards list, which the seen intents are drawn over (the phone's synced cards). */
+  /** The owner's last cards list, which this window's intents are drawn over (the phone's synced cards). */
   ownedCards: Card[];
   /** The window reports this drawn update seen: it reads at once. Returns the intent to take back on a refusal. */
   seeUpdate: (card: {
@@ -282,11 +292,12 @@ export type StackSlice = {
   /** Holds back, or lets back, the cards the project focus names as it moves (docs/project-focus.md). */
   applyHold: () => void;
   /**
-   * Cards this window just put aside all at once, drawn put aside until the
-   * owner's snapshot says so, so the stage drops once rather than card by
-   * card (INF-4002). Window memory only.
+   * The captain's own card moves the owner's list does not show yet, drawn
+   * over it in the order pressed (./cardMoves.ts). Window memory only.
    */
-  goingAsideCardIds: string[];
+  cardMoves: CardMove[];
+  /** Brings these cards put aside back onto the stack at once, as one change; nothing while changes are off. */
+  bringCardsBack: (cardIds: readonly string[]) => void;
   /**
    * Put every card aside (INF-4002): every entry on the stack gets what its
    * own minus does - a card is put aside or, ended, closed, and a held view
@@ -331,15 +342,19 @@ function pageTo(s: ShellState, dir: 1 | -1): Partial<ShellState> {
   return { cardIndex, unreadCardIds: withoutShown(s, cardIndex) };
 }
 
-/** Brings a card put aside back, then `then`: the shared owner accepts the restore before this window shows it. */
-function restoreCard(get: ShellGet, set: ShellSet, cardId: string, then: () => void): void {
-  void window.infinitary.cards
-    .minimize(cardId, false)
-    .then(() => readCardsAgain(get))
-    .then(then)
-    .catch((error: unknown) => {
-      set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [cardId]: String(error) } }));
-    });
+/**
+ * Brings these cards back at once, together, then asks the owner for each
+ * (`cardMoves`). The cards are read again once it answered, since an owner on
+ * an older version may answer before it pushes the list.
+ */
+function bringBack(get: ShellGet, set: ShellSet, cardIds: readonly string[]): Promise<unknown> {
+  const intents = cardIds.map((card): CardMoveIntent => ({ kind: "bringBack", card }));
+  drawMoves(get, set, intents);
+  return Promise.all(
+    intents.map((intent) =>
+      confirmMove(get, set, intent, () => window.infinitary.cards.minimize(intent.card, false)),
+    ),
+  ).then((accepted) => (accepted.includes(true) ? readCardsAgain(get).catch(() => {}) : undefined));
 }
 
 /** The stamp for a change of view the next draw plays (`ViewMove`). */
@@ -491,7 +506,7 @@ export async function openNotifiedCard(get: ShellGet): Promise<void> {
 }
 
 type AsideState = Pick<ShellState, "cards"> &
-  Partial<Pick<ShellState, "letThroughCardIds" | "letThroughFocus" | "goingAsideCardIds">>;
+  Partial<Pick<ShellState, "letThroughCardIds" | "letThroughFocus" | "cardMoves">>;
 
 /**
  * The cards put aside that Put every card aside or bring them back would
@@ -515,26 +530,12 @@ function asideCards(s: AsideState, held: boolean): Card[] {
     letThroughCardIds: s.letThroughCardIds ?? [],
     letThroughFocus: s.letThroughFocus ?? null,
   });
-  const going = s.goingAsideCardIds ?? [];
-  return s.cards.filter(
-    (card) => card.minimized && onStage(card) && !going.includes(card.id) && holds(card) === held,
+  const going = new Set(
+    (s.cardMoves ?? []).flatMap(({ intent }) => (intent.kind === "putAside" ? intent.card : [])),
   );
-}
-
-/** `cards` with the ones this window is putting aside drawn put aside, and the ids still waiting. */
-function withGoingAside(
-  cards: Card[],
-  going: readonly string[],
-): { cards: Card[]; going: string[] } {
-  if (going.length === 0) return { cards, going: [] };
-  // A card the owner already shows put aside, or let go, needs no holding.
-  const still = going.filter((id) => cards.some((card) => card.id === id && !card.minimized));
-  return {
-    cards: cards.map((card) =>
-      still.includes(card.id) ? { ...card, minimized: true as const } : card,
-    ),
-    going: still,
-  };
+  return s.cards.filter(
+    (card) => card.minimized && onStage(card) && !going.has(card.id) && holds(card) === held,
+  );
 }
 
 export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
@@ -686,7 +687,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
           cardFocusPresses: pressesSoFar(),
         };
       }),
-    goingAsideCardIds: [],
+    cardMoves: [],
     seenIntents: [],
     ownedCards: [],
     newPass: NO_NEW_PASS,
@@ -766,11 +767,6 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         listOpen: s.listOpen,
       });
       const live = s.cards.find((card) => card.id === cardId);
-      if (live?.minimized && !changesOff(s.thisMac)) {
-        // A card put aside comes back first; the conversation stays in front until it can.
-        restoreCard(get, set, cardId, () => get().openCardFromConversation(cardId));
-        return;
-      }
       if (live) {
         set((now) => ({
           conversation: opening(cardId),
@@ -889,10 +885,9 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         // (docs/card-threads.md, "The waiting line").
         const docked = dockedCardOf(get().cards, entry)?.card;
         if (docked?.awaiting === "answer" && !changesOff(get().thisMac)) {
-          void window.infinitary.cards
-            .minimize(docked.id, true)
-            .then(() => readCardsAgain(get))
-            .catch(() => {});
+          void moveCard(get, set, leaveIntentOf("putAside", docked.id, docked), () =>
+            window.infinitary.cards.minimize(docked.id, true),
+          ).then((accepted) => (accepted ? readCardsAgain(get).catch(() => {}) : undefined));
         }
         set((s) => closeHeld(s, (held) => heldEntryId(held) === entry.id));
       }
@@ -906,11 +901,9 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       set((s) => closeHeld(s, (record) => "pastCardId" in record && record.pastCardId === cardId));
     },
     focusCard: (cardId, since = pressesSoFar()) => {
-      const minimized = get().cards.find((card) => card.id === cardId)?.minimized;
-      if (minimized) {
+      if (get().cards.find((card) => card.id === cardId)?.minimized) {
         if (changesOff(get().thisMac)) return false;
-        restoreCard(get, set, cardId, () => get().focusCard(cardId, since));
-        return true;
+        void bringBack(get, set, [cardId]);
       }
       // Pointing at a card the focus holds back lets it through while that
       // focus holds (docs/project-focus.md "The card stack").
@@ -941,26 +934,27 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       return true;
     },
     applyCards: (listed, from = "owner") => {
-      retainCardReadingPlaces(new Set(listed.map((card) => card.id)));
+      const settling = get();
+      // Only the owner's own list settles an intent; the window's drawn one already shows it.
+      const seenIntents =
+        from === "owner"
+          ? settling.seenIntents.filter((intent) => cardEvidence(intent, listed) === "lacks")
+          : settling.seenIntents;
+      const cardMoves =
+        from === "owner" ? unsettledMoves(settling.cardMoves, listed) : settling.cardMoves;
+      const cards = foldCards(listed, [...seenIntents, ...cardMoves.map((move) => move.intent)]);
+      const present = heldCardIds({ cards, cardMoves });
+      retainCardReadingPlaces(present);
       let noticed = 0;
       set((s) => {
-        // Only the owner's own list settles a sighting; the window's drawn one already shows it read.
-        const seenIntents =
-          from === "owner"
-            ? s.seenIntents.filter((intent) => cardEvidence(intent, listed) === "lacks")
-            : s.seenIntents;
-        const ownedCards = from === "owner" ? listed : s.ownedCards;
-        const owned = foldCards(listed, seenIntents);
-        const { cards, going } = withGoingAside(owned, s.goingAsideCardIds);
         const reconciled = reconcileStack(s, cards, holdOf(s), typingInShownCard());
         noticed = reconciled.noticed;
-        const present = new Set(cards.map((card) => card.id));
         return {
           cards,
           ...reconciled.state,
-          ...(going.length === s.goingAsideCardIds.length ? {} : { goingAsideCardIds: going }),
+          ...(cardMoves.length === s.cardMoves.length ? {} : { cardMoves }),
           ...(seenIntents.length === s.seenIntents.length ? {} : { seenIntents }),
-          ownedCards,
+          ownedCards: from === "owner" ? listed : s.ownedCards,
           pendingCardActions: Object.fromEntries(
             Object.entries(s.pendingCardActions).filter(([id]) => present.has(id)),
           ),
@@ -1031,36 +1025,38 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         listOpen: false,
         cardDrags,
         unreadCardIds: s.unreadCardIds.filter((id) => !heldIds.has(id)),
-        goingAsideCardIds: [...new Set([...s.goingAsideCardIds, ...ids])],
       });
       // The stage drops once: every card leaves this window's stack now.
-      get().applyCards(get().cards, "window");
+      const leaving = cards.map((card) => ({
+        card,
+        intent: leaveIntentOf(leaveKind(card), card.id, card),
+      }));
+      drawMoves(
+        get,
+        set,
+        leaving.map(({ intent }) => intent),
+      );
       if (ids.length === 0) return;
       // Then each goes through its own minus's request, as one card's does.
-      const requests = cards.map((card) => leaveCard(card, card.id, card));
-      void Promise.allSettled(requests).then(() => {
-        set((now) => ({
-          goingAsideCardIds: now.goingAsideCardIds.filter((id) => !ids.includes(id)),
-        }));
-        // What the owner holds now, a refused request's card back included.
-        return readCardsAgain(get).catch(() => {});
-      });
+      void Promise.all(
+        leaving.map(({ card, intent }) =>
+          confirmMove(get, set, intent, () => leaveCard(card, card.id, card)),
+        ),
+      ).then(() => readCardsAgain(get).catch(() => {}));
     },
     bringBackEveryCard: () => {
       const s = get();
       if (changesOff(s.thisMac)) return;
       const back = cardsPutAside(s);
       if (back.length === 0) return;
-      void Promise.allSettled(
-        back.map((card) => window.infinitary.cards.minimize(card.id, false)),
-      ).then(async () => {
-        await readCardsAgain(get).catch(() => {});
-        // Unminimizing cards one by one can push count=1 first and flip listOpen
-        // to true; once every card is back in list view, rest on the list again.
-        if (get().cardView === "list" && stackOf(get()).length >= LIST_LEAST) {
-          set({ listOpen: false });
-        }
-      });
+      get().bringCardsBack(back.map((card) => card.id));
+      // Every card is back at once, so the list view rests on its list.
+      if (get().cardView === "list" && stackOf(get()).length >= LIST_LEAST) {
+        set({ listOpen: false });
+      }
+    },
+    bringCardsBack: (cardIds) => {
+      if (cardIds.length > 0 && !changesOff(get().thisMac)) void bringBack(get, set, cardIds);
     },
     prevCard: () => set((s) => pageTo(s, -1)),
     nextCard: () => set((s) => pageTo(s, 1)),

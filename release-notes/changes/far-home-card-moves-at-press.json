@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "far-home-card-moves-at-press",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Cards move at once when your first mate's computer is far away",
+      "body": "In a window that controls a first mate on another computer, putting a card aside, bringing it back, Got it and Close waited for that computer to answer, up to a second or more over a slow connection. The card now moves as you press, and so does one you bring back from its row in Tasks. If that computer refuses the change or the connection drops before it arrives, the card comes back with the reason and the words you had typed in it.",
+      "noPicture": "The cards look the same; they only move sooner.",
+      "noDocsSite": "No page says how soon a card moves after a press.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

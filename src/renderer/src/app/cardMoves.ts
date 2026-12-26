@@ -1,0 +1,154 @@
+import type { Card } from "@shared/cards";
+import { ANSWER_LOST } from "@shared/connection";
+import { type CardIntent, cardEvidence } from "@shared/intents";
+import { readCardsAgain } from "./cardsReadAgain";
+import { withoutKey } from "./stack";
+import type { ShellGet, ShellSet, ShellState } from "./store";
+
+// The captain's own card moves, drawn at the press over the owner's list and
+// settled by it: the shared intent table's close, putAside and bringBack
+// (src/shared/intents.ts, "How an intent settles").
+
+export type CardMoveIntent = CardIntent &
+  (
+    | {
+        kind: "close" | "putAside";
+        lifecycle?: string | undefined;
+        offer?: string | undefined;
+      }
+    | { kind: "bringBack" }
+  );
+
+/** One move and how its request stands; `lost` carries the words it is taken back with. */
+export type CardMove = { intent: CardMoveIntent } & (
+  | { state: "sent" | "accepted" }
+  | { state: "lost"; words: string }
+);
+
+/** How long an accepted move waits for a list that shows it: the table's 15 seconds. */
+export const ACCEPTED_MOVE_WAIT_MS = 15_000;
+
+/**
+ * The moves `listed` leaves unsettled. A card's moves settle in the order
+ * they were sent: while an earlier one waits, the list predates it, so what
+ * it says of a later one is no evidence.
+ */
+export function unsettledMoves(moves: readonly CardMove[], listed: readonly Card[]): CardMove[] {
+  const waiting = new Set<string>();
+  return moves.filter(({ intent }) => {
+    if (!waiting.has(intent.card) && cardEvidence(intent, listed) !== "lacks") return false;
+    waiting.add(intent.card);
+    return true;
+  });
+}
+
+/**
+ * The cards this window holds something for: those it draws, and those moved
+ * away here and not settled yet, whose words, picks and place wait in case
+ * the owner refuses the move.
+ */
+export function heldCardIds(s: Pick<ShellState, "cards" | "cardMoves">): Set<string> {
+  return new Set([
+    ...s.cards.map((card) => card.id),
+    ...s.cardMoves.map((move) => move.intent.card),
+  ]);
+}
+
+/** Draws the moves at once, in one change of the stack. */
+export function drawMoves(get: ShellGet, set: ShellSet, intents: readonly CardMoveIntent[]): void {
+  set((s) => ({
+    cardMoves: [...s.cardMoves, ...intents.map((intent) => ({ intent, state: "sent" as const }))],
+    cardActionErrors: intents.reduce(
+      (errors, intent) => withoutKey(errors, intent.card),
+      s.cardActionErrors,
+    ),
+  }));
+  get().applyCards(get().cards, "window");
+}
+
+/**
+ * Sends a drawn move and settles it by the answer. False when the owner
+ * refused it, which takes it back with the owner's words on the card, or
+ * when the link dropped before the answer (`takeBackLostMoves`).
+ */
+export async function confirmMove(
+  get: ShellGet,
+  set: ShellSet,
+  intent: CardMoveIntent,
+  send: () => Promise<unknown>,
+): Promise<boolean> {
+  try {
+    await send();
+  } catch (caught) {
+    const words = caught instanceof Error ? caught.message : String(caught);
+    if (words === ANSWER_LOST)
+      set((s) => ({
+        cardMoves: s.cardMoves.map((move) =>
+          move.intent === intent ? { intent, state: "lost", words } : move,
+        ),
+      }));
+    else {
+      letGo(get, set, [intent]);
+      set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [intent.card]: words } }));
+    }
+    return false;
+  }
+  const { cardMoves, ownedCards } = get();
+  const at = cardMoves.findIndex((move) => move.intent === intent);
+  if (at < 0) return true;
+  // The owner answers in the order asked, so this answer covers the card's earlier moves.
+  const listed = cardEvidence(intent, ownedCards) !== "lacks";
+  set({
+    cardMoves: cardMoves.flatMap((move, index): CardMove[] => {
+      if (index === at) return listed ? [] : [{ intent, state: "accepted" }];
+      return index < at && move.intent.card === intent.card ? [] : [move];
+    }),
+  });
+  if (!listed) setTimeout(() => letGo(get, set, [intent]), ACCEPTED_MOVE_WAIT_MS);
+  return true;
+}
+
+export function moveCard(
+  get: ShellGet,
+  set: ShellSet,
+  intent: CardMoveIntent,
+  send: () => Promise<unknown>,
+): Promise<boolean> {
+  drawMoves(get, set, [intent]);
+  return confirmMove(get, set, intent, send);
+}
+
+/**
+ * Reads the cards once the link is back and settles each move whose answer
+ * it lost: the list shows it done, or takes it back with its words. The
+ * return may replay pushes from before the press and reads no cards itself,
+ * so without this read such a move would stay drawn.
+ */
+export async function takeBackLostMoves(get: ShellGet, set: ShellSet): Promise<void> {
+  const lost = get().cardMoves.filter((move) => move.state === "lost");
+  if (lost.length === 0) return;
+  await readCardsAgain(get, (listed) => {
+    // A card's last lost move is where it was left, so only that one is missed.
+    const last = new Map(lost.map((move) => [move.intent.card, move]));
+    const words = Object.fromEntries(
+      [...last.values()]
+        .filter(({ intent }) => cardEvidence(intent, listed) === "lacks")
+        .map((move) => [move.intent.card, move.words]),
+    );
+    letGo(
+      get,
+      set,
+      lost.map((move) => move.intent),
+    );
+    set((s) => ({ cardActionErrors: { ...s.cardActionErrors, ...words } }));
+  });
+}
+
+/** Stops drawing the moves still held among `intents`: their cards stand as the owner's last list says. */
+function letGo(get: ShellGet, set: ShellSet, intents: readonly CardMoveIntent[]): void {
+  const left = get().cardMoves.filter((move) => !intents.includes(move.intent));
+  if (left.length === get().cardMoves.length) return;
+  set({ cardMoves: left });
+  // Redrawn, never settled: that list predates the moves still waiting.
+  get().applyCards(get().ownedCards, "window");
+}

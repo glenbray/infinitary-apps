@@ -8,7 +8,8 @@ import { type Card, onStage } from "./cards";
  * The phone's session is the first view built on it
  * (`ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneIntents.swift`);
  * every other view takes the same table (docs/ios.md, "Changes show at the
- * tap"). Both replay one fixture,
+ * tap"), and the desktop window draws its `close`, `putAside`, `bringBack` and
+ * `seen` (`src/renderer/src/app/cardMoves.ts`). Both replay one fixture,
  * `ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneIntents.json`.
  *
  * How an intent settles, whatever its kind: a snapshot that holds the change

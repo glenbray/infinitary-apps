@@ -3,11 +3,22 @@ import { z } from "zod";
 import { readableRequest } from "./readableRequest";
 
 // A card's Save shows its refusal in the file's row, as act and reply show theirs (INF-3757).
-const channels = ["inf:cards:act", "inf:cards:reply", "inf:cards:save-file"] as const;
+// Put aside, Close and Got it show theirs on the card a refusal brings back (issue #2441).
+const channels = [
+  "inf:cards:act",
+  "inf:cards:reply",
+  "inf:cards:save-file",
+  "inf:cards:minimize",
+  "inf:cards:close",
+  "inf:cards:note-done",
+] as const;
 const FALLBACKS = {
   "inf:cards:act": /^Could not use this choice\. Please try again\.$/,
   "inf:cards:reply": /^Could not send this reply\. Please try again\.$/,
   "inf:cards:save-file": /^Could not save this file\. Please try again\.$/,
+  "inf:cards:minimize": /^Could not apply this change\. Please try again\.$/,
+  "inf:cards:close": /^Could not apply this change\. Please try again\.$/,
+  "inf:cards:note-done": /^Could not apply this change\. Please try again\.$/,
 } as const;
 
 for (const channel of channels) {

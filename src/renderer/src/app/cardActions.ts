@@ -56,6 +56,7 @@ import { arrivalOf } from "../settings/accountArrival";
 import { landingOf } from "../settings/settingsLanding";
 import { askWrapped } from "../settings/wrappedAsk";
 import { askThread } from "./askThread";
+import { type CardMoveIntent, moveCard } from "./cardMoves";
 import { readCardsAgain } from "./cardsReadAgain";
 import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "./composer";
 import { pressesSoFar } from "./presses";
@@ -225,6 +226,19 @@ export function leaveCard(
   return card?.corner
     ? window.infinitary.cards.close(cardId, submissionFor(mounted))
     : window.infinitary.cards.minimize(cardId, true);
+}
+
+/** What a card's corner does to it in this window: an ended card closes, and any other is put aside. */
+export const leaveKind = (card: Card | undefined): "close" | "putAside" =>
+  card?.corner?.operation === "read" ? "close" : "putAside";
+
+/** The move a press makes to a card, named by the card as it was mounted. */
+export function leaveIntentOf(
+  kind: "close" | "putAside",
+  cardId: string,
+  mounted?: CardMount,
+): CardMoveIntent {
+  return { kind, card: cardId, lifecycle: mounted?.lifecycleId, offer: mounted?.offerId };
 }
 
 /** What waits in a card's field besides its words: its queued notes, pasted files, attached files and pictures. */
@@ -677,14 +691,14 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       const words = withAnythingElse([], get().replyDrafts[cardId] ?? "").length > 0;
       if (card?.ended && (words || heldIn(cardId))) {
         // Only a home that takes the field's notes, files and pictures gets them as a press.
-        void (
-          words || homeCarries()
-            ? get().pressNote(cardId, mounted)
-            : leaveCard(card, cardId, mounted)
-        ).catch(() => {});
-        return;
+        if (words || homeCarries()) {
+          void get().pressNote(cardId, mounted);
+          return;
+        }
       }
-      void leaveCard(card, cardId, mounted).catch(() => {});
+      void moveCard(get, set, leaveIntentOf(leaveKind(card), cardId, mounted), () =>
+        leaveCard(card, cardId, mounted),
+      );
     },
     pressNote: async (cardId, mounted, input) => {
       const thisMac = get().thisMac;
@@ -698,34 +712,38 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       // What else waits in the field goes too, as the reply under the note, to a home that takes it.
       let held = heldIn(cardId);
       if (held && !heldCanGo(cardId, held)) return;
+      // The words in the card's one field ride the note's own button as they
+      // ride any choice (INF-924), and leave the field once the press went.
+      const answers = withAnythingElse([], get().replyDrafts[cardId] ?? "");
+      if (cardAnswersBytes(answers) > CARD_ANSWERS_MAX_BYTES) {
+        set((s) => ({
+          cardActionErrors: { ...s.cardActionErrors, [cardId]: CARD_ANSWERS_TOO_LONG },
+        }));
+        return;
+      }
       const request = { actionId: NOTE_DONE_ACTION_ID };
-      set((s) => ({
-        pendingCardActions: { ...s.pendingCardActions, [cardId]: request },
-        cardActionErrors: withoutKey(s.cardActionErrors, cardId),
-      }));
+      set((s) => ({ pendingCardActions: { ...s.pendingCardActions, [cardId]: request } }));
       if (held && !homeCarries()) held = undefined;
       const marked = held ? markedPictures(cardId, held.notes) : undefined;
       if (held) takeHeld(cardId);
-      try {
-        // The words in the card's one field ride the note's own button as they
-        // ride any choice (INF-924), and leave the field once the press went.
-        const answers = withAnythingElse([], get().replyDrafts[cardId] ?? "");
-        if (cardAnswersBytes(answers) > CARD_ANSWERS_MAX_BYTES) {
-          throw new Error(CARD_ANSWERS_TOO_LONG);
-        }
-        const carried = held && marked ? await carriedOf(marked, held) : undefined;
-        const words = answers.length > 0 || carried ? { answers, ...carried } : undefined;
-        await window.infinitary.cards.noteDone(cardId, submissionFor(mounted, input), words);
+      const accepted = await moveCard(
+        get,
+        set,
+        leaveIntentOf("close", cardId, mounted),
+        async () => {
+          const carried = held && marked ? await carriedOf(marked, held) : undefined;
+          const words = answers.length > 0 || carried ? { answers, ...carried } : undefined;
+          await window.infinitary.cards.noteDone(cardId, submissionFor(mounted, input), words);
+        },
+      );
+      if (!accepted) {
+        if (held) restoreHeld(cardId, held);
+      } else {
         if (held) forgetMarked(cardId, []);
         if (answers.length > 0) set((s) => ({ replyDrafts: withoutKey(s.replyDrafts, cardId) }));
-      } catch (caught) {
-        if (held) restoreHeld(cardId, held);
-        const message = caught instanceof Error ? caught.message : String(caught);
-        set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [cardId]: message } }));
-      } finally {
-        if (get().pendingCardActions[cardId] === request)
-          set((s) => ({ pendingCardActions: withoutKey(s.pendingCardActions, cardId) }));
       }
+      if (get().pendingCardActions[cardId] === request)
+        set((s) => ({ pendingCardActions: withoutKey(s.pendingCardActions, cardId) }));
     },
     loadThread: (cardId) => {
       if (get().threads[cardId]) return;
@@ -982,18 +1000,17 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       ),
     minimizeCard: async (cardId) => {
       const mac = get().thisMac;
-      try {
-        if (changesOff(mac) && isView(mac)) throw new Error(changesOffWords(mac));
-        noteCardPress([cardId]);
-        await window.infinitary.cards.minimize(cardId, true);
-      } catch (error) {
+      if (isView(mac) && changesOff(mac)) {
         set((s) => ({
-          cardActionErrors: {
-            ...s.cardActionErrors,
-            [cardId]: error instanceof Error ? error.message : String(error),
-          },
+          cardActionErrors: { ...s.cardActionErrors, [cardId]: changesOffWords(mac) },
         }));
+        return;
       }
+      noteCardPress([cardId]);
+      const card = get().cards.find((entry) => entry.id === cardId);
+      await moveCard(get, set, leaveIntentOf("putAside", cardId, card), () =>
+        window.infinitary.cards.minimize(cardId, true),
+      );
     },
   };
 }

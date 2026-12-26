@@ -501,14 +501,20 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
         readableRequest("inf:cards:act", () =>
           invoke("inf:cards:act", cardId, actionId, source, value, submission),
         ),
-      minimize: (cardId, minimized) => invoke("inf:cards:minimize", cardId, minimized),
+      minimize: (cardId, minimized) =>
+        readableRequest("inf:cards:minimize", () =>
+          invoke("inf:cards:minimize", cardId, minimized),
+        ),
       show: (cardId) => invoke("inf:cards:show", cardId),
       places: () => invoke("inf:cards:places"),
-      close: (cardId, submission) => invoke("inf:cards:close", cardId, submission),
+      close: (cardId, submission) =>
+        readableRequest("inf:cards:close", () => invoke("inf:cards:close", cardId, submission)),
       noteDone: (cardId, submission, value) =>
-        value
-          ? invoke("inf:cards:note-done", cardId, submission, value)
-          : invoke("inf:cards:note-done", cardId, submission),
+        readableRequest("inf:cards:note-done", () =>
+          value
+            ? invoke("inf:cards:note-done", cardId, submission, value)
+            : invoke("inf:cards:note-done", cardId, submission),
+        ),
       onCards: (listener) => subscribe("inf:cards", listener),
       seen: (cardId, offerId) => invoke("inf:cards:seen", cardId, offerId),
       seenUpdate: (cardId, lifecycleId, updateId) =>

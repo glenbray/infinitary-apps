@@ -9,7 +9,7 @@ import { readMicAccess, settledMicLine } from "../voice/micAccess";
 import { microphone } from "../voice/microphone";
 import { CallCapture, CallPlayback } from "./callAudio";
 import { turnsAfterRecord, turnsEnded, turnsFromWords, turnsPaced, turnTaken } from "./callTurns";
-import { broughtBack, runVoiceMove, shownCardArriving } from "./voiceMove";
+import { broughtBack, moveUnanswered, runVoiceMove, shownCardArriving } from "./voiceMove";
 
 /**
  * The window's side of a call with the first mate (docs/live-voice.md): it
@@ -494,15 +494,17 @@ async function ranMove(
   };
   const { target, leaves, brings } = run;
   if (target !== undefined || leaves !== undefined || brings !== undefined) {
-    // A go-to's answer waits for its card to reach the front. A card put aside, brought back
-    // from aside by a go-to or brought back with every card moves only once the home saved it
-    // and the window read the cards again, so those answers wait for that, up to a limit.
+    // A go-to's answer waits for its card to reach the front. The window draws a card put
+    // aside or brought back before the home has it, and the voice says the answer aloud, so
+    // those answers wait for the home's word too, up to a limit.
+    const moved = [target, leaves, ...(brings ?? [])].filter((id) => id !== undefined);
     const landed = () =>
-      target !== undefined
+      !moveUnanswered(moved) &&
+      (target !== undefined
         ? cardInFront() === target
         : leaves !== undefined
           ? cardInFront() !== leaves
-          : broughtBack(brings ?? []);
+          : broughtBack(brings ?? []));
     const started = Date.now();
     const check = () => {
       if (landed() || Date.now() - started >= TARGET_WAIT_MS) answer();

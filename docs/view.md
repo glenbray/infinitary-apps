@@ -836,6 +836,27 @@ On macOS it dials through macOS's own nc, as every device does (`docs/devices.md
   When the newer one is there, the window asks for this Mac to be updated, and this Mac's own update notice is how.
   A development run may stand in another contract version for the Mac where the first mate lives with `INFINITARY_CONTRACT_VERSION`, and its view floor with `INFINITARY_VIEW_FLOOR`, so a view on the same build reads as too far apart, and leave contract changes out of its welcome with `INFINITARY_CONTRACT_CHANGES_WITHOUT` (names separated by commas), so a view on the same build meets a first mate without them; a packaged app ignores all three.
 
+### A card moves at the press
+
+Put aside, bring back, Got it and Close show at the press and are confirmed by the first mate's computer afterwards, so they feel the same however far away it is.
+The window keeps the last card list it was sent untouched, and beside it a ledger of its own moves (`src/renderer/src/app/cardMoves.ts`).
+`applyCards` draws the moves over that list in the order they were pressed.
+The first mate's own window draws them the same way.
+Each move settles as the shared intent table says (`src/shared/intents.ts`, "How an intent settles"):
+
+- A list that shows the move, or a card its author changed meanwhile, ends it with nothing moving.
+  While an earlier move of the same card still waits, a list says nothing about the later one.
+- A refusal puts the card back where the last list has it, with the reason on the card and the words typed in it kept (`heldCardIds`).
+- A move whose answer the connection lost stays drawn (`ANSWER_LOST`, `src/shared/connection.ts`).
+  The window reads the cards once the link is back, which keeps the move or puts the card back with that reason.
+- A move the first mate's computer took and no list shows within 15 seconds is let go quietly.
+
+Nothing is queued or sent again.
+A row under Waiting on you whose cards are put aside shows the newest one at the press too (`openTask`).
+A task's record still opens once its facts have been read, since a record is never shown half drawn (`docs/renderer.md`).
+Its row lights at the press, and resting the pointer on the row reads the facts ahead of the click.
+A call's voice waits up to two seconds for the first mate's computer to take a move before it says it (`docs/live-voice.md`, "Moving through the cards").
+
 ### When the first mate moves
 
 With `move-from-a-view` on both ends, a controlling window shows Can run your first mate and Runs your first mate in Devices, including on the computer in use.
@@ -1073,6 +1094,11 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
 - `tests/e2e/update-channels.spec.ts`, "a Mac controlling a newer Firstmate on another Mac says it cannot catch up by itself": the other Mac's newer contract named in the top bar, this Mac's notice saying why it cannot follow, and the other Mac offered nothing; "a window controlling another computer chooses that computer's channel": Stable pressed there saves on the first mate's computer and leaves this copy's own channel alone.
 - `src/main/shell.test.ts`, "a Mac that controls another and runs its work": joining with a link for a Mac keeps the grant for its work and sets it up in the background, a refused background named on the window and told to the home and set up again on the home's Fix it, an older home told nothing while the window still names it, a lost grant written again at the first connection after a launch, nothing set up again for a Mac its home removed while its app was closed, a Mac a command added opens as a view with its work's grant and never again as the device it left, and a grant that only runs work stays the work's; `src/core/helper/fromWindow.test.ts` and `src/core/helper/workSetup.test.ts` the work folder's side, each reason on real folders.
 - `tests/e2e/devices-work-setup.spec.ts`: a Mac joins by a link while a stand-in service manager refuses its first start; the window's notice and the home's Devices row name the reason, with Fix it on the row, and Try again on the window, pressed from the keyboard, brings its work into reach.
+- `src/renderer/src/app/cardMoves.test.ts`: a card moved at the press, and what a refusal, a revised card, a lost answer and a move no list shows each leave.
+  Its bounded check runs every order of up to six presses, answers, lists and dropped links.
+  In each, a card stays where it was last put until the first mate's computer shows otherwise.
+- `tests/e2e/far-home.spec.ts`: over a link that stops carrying the other computer's answers, a card is put aside, brought back from its task's row and read by Got it.
+  Each moves at the press, and stays there once the link carries the answers again or was dropped with one.
 - `tests/e2e/view-home-moved.spec.ts`: the other Mac starts again at another address, which no address the window keeps names; the window refuses another computer announcing Infinitary with a key of its own, comes back by the other Mac's announcement, keeps its new address, and that Mac pairs nothing new.
 - `tests/e2e/view.spec.ts`, "a Mac joined at its first launch also runs that Mac's work": the home standing in another Mac for each app, a link pasted at first launch joins a Mac that controls and, its work started, is in reach to run work; a Mac a command added opens Infinitary there and controls with no first launch and no new link, and its Leave says it stops its work too.
 - `src/core/devices/firstMates.test.ts`: the list saved whole, `home.json` kept for an older version and none on a computer with its own first mate, an older version's join and leave followed, and the fallback after losing the shown one; its bounded check runs every sequence of up to four steps, each cut short at every write or delete, and holds that a cut-short save leaves the list as before or after, that leaving one never changes another's grant, that work runs for at most one, and that the shown one is always kept.

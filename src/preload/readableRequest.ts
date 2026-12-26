@@ -20,6 +20,9 @@ const SAVE_FILES = {
   prefix: "",
 } as const;
 
+// Put aside, bring back, Got it and Close: a refusal shows on the card it brings back.
+const CARD_MOVE = { fallback: m.projectFilesApplyFailed(), prefix: "" } as const;
+
 const PROJECT_CHANGE = {
   fallback: "Could not save this project change. Please try again.",
   prefix: "",
@@ -106,6 +109,9 @@ export const REQUEST_COPY = {
     prefix: "Could not check this connection: ",
   },
   "inf:cards:act": { fallback: "Could not use this choice. Please try again.", prefix: "" },
+  "inf:cards:minimize": CARD_MOVE,
+  "inf:cards:close": CARD_MOVE,
+  "inf:cards:note-done": CARD_MOVE,
   "inf:cards:reply": { fallback: "Could not send this reply. Please try again.", prefix: "" },
   // The Crewmate tab words a failure with no reason itself, in the window's language.
   "inf:task:steer": { fallback: "", prefix: "" },

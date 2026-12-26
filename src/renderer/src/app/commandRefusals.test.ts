@@ -760,7 +760,11 @@ describe("why a window command cannot run now", () => {
     );
     // A card this window is putting aside right now is not yet one to bring back.
     expect(
-      commandRefusal("cards.minimize-all", { ...emptied, goingAsideCardIds: ["a"] }, CLEAR),
+      commandRefusal(
+        "cards.minimize-all",
+        { ...emptied, cardMoves: [{ intent: { kind: "putAside", card: "a" }, state: "sent" }] },
+        CLEAR,
+      ),
     ).toBe("No card is shown or put aside");
     expect(commandRefusal("cards.minimize-all", { ...HOME, view: "settings" }, CLEAR)).toBe(
       "Settings is open",

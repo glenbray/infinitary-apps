@@ -634,8 +634,8 @@ describe("card action receipts", () => {
     }));
     drawing.pictures = [{ mimeType: "image/png", data: large, name: "marked-1" }];
     const note = card({ id: "note", status: "ready", body: "Drawn.", actions: [] });
+    useShellStore.getState().applyCards([...useShellStore.getState().cards, note]);
     useShellStore.setState({
-      cards: [useShellStore.getState().cards[0] as never, note],
       replyNotes: { choice: [NOTE], note: [NOTE] },
       replyImages: { choice: pasted, note: pasted },
     });
@@ -1046,6 +1046,7 @@ describe("an ended card's corner", () => {
     expect(close).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(useShellStore.getState().replyDrafts.ended).toBeUndefined());
 
+    useShellStore.setState({ cards: [ended] });
     useShellStore.getState().closeCard("ended");
     await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
     expect(noteDone).toHaveBeenCalledTimes(1);

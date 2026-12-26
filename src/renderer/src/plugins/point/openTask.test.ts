@@ -194,13 +194,14 @@ describe("row cards and task links", () => {
     await openTask({ taskId: row.id });
     expect(useShellStore.getState().cardFocusTarget).toBe("reply");
   });
-  it("restores put-aside notes before choosing the newest one", async () => {
-    const notes = [card("earlier", 1, { minimized: true }), card("newest", 2, { minimized: true })];
-    prepare(notes);
-    const minimize = vi.fn(async () => {});
-    const list = vi.fn(async () => notes.map((note) => ({ ...note, minimized: false })));
-    vi.stubGlobal("window", { infinitary: { tasks: { detail }, cards: { minimize, list } } });
-    await openTask({ taskId: row.id });
+  // Issue #2441: "opening tasks in the side panel should not wait for a round trip".
+  it("brings back put-aside notes and shows the newest one at the press, before the home answers", () => {
+    prepare([card("earlier", 1, { minimized: true }), card("newest", 2, { minimized: true })]);
+    const minimize = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal("window", { infinitary: { tasks: { detail }, cards: { minimize } } });
+    void openTask({ taskId: row.id });
+    expect(useShellStore.getState().cards.filter((note) => note.minimized)).toEqual([]);
+    expect(shownEntry(useShellStore.getState())?.id).toBe("newest");
     expect(minimize.mock.calls).toEqual([
       ["earlier", false],
       ["newest", false],

@@ -355,7 +355,9 @@ One waiting on its author's answer, its change's merge or the end of another wri
 A crewmate's card the home still keeps waiting after the request moves nothing too, and the voice hears it could not be brought forward.
 The window answers on `inf:call:moved` that the move ran, with the card in front once the stage drew it and where that card stood before (`from`: aside or held back), or with its own refusal words, in English, since they are served to the voice.
 A go-to's answer waits for its card to reach the front.
-Putting a card aside, going to one put aside and bringing every card back move only once the home saved them and the window read the cards again, so those answers wait for the card to reach or leave the front, or for the cards brought back to leave the put-aside list, up to two seconds (`ranMove` in `callController.ts`).
+The window draws a card put aside or brought back before the home has saved it.
+Those answers therefore also wait for the home's word that it took the move, up to two seconds (`ranMove` in `callController.ts`).
+A card the home refused to move is back where it stood by then, and the answer names the card truly in front.
 `Calls` then tells the voice the card in front and gives the press its result: what moved, the card in front now and, for a card brought from elsewhere, where it was, or that nothing moved and why, which the voice says.
 A move the window does not answer within `MOVE_WAIT_MS` is answered that the screen did not answer.
 

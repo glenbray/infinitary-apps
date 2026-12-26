@@ -3,7 +3,6 @@ import type { TaskView } from "@shared/tasks";
 import { minimizedRowId, presentTask } from "@shared/taskWaiting";
 import { z } from "zod";
 import { bringForwardHeld } from "../../app/bringForwardHeld";
-import { readCardsAgain } from "../../app/cardsReadAgain";
 import { pressesSoFar } from "../../app/presses";
 import { isHeldEntry, shownEntry } from "../../app/stack";
 import { useShellStore } from "../../app/store";
@@ -72,14 +71,11 @@ export async function openTask(value: OpenTaskValue, since = pressesSoFar()): Pr
     boardOnScreen()?.tasks.find((task) => task.id === value.taskId) ??
     searchedTask(value.taskId) ??
     (await window.infinitary.tasks.detail(value.taskId));
-  const cards = useShellStore.getState().cards;
-  const minimized = cards.filter(
+  const now = useShellStore.getState();
+  const minimized = now.cards.filter(
     (card) => card.minimized && (card.taskId === detail.id || card.id === detail.waitingCardId),
   );
-  if (minimized.length) {
-    await Promise.all(minimized.map((card) => window.infinitary.cards.minimize(card.id, false)));
-    await readCardsAgain(useShellStore.getState);
-  }
+  now.bringCardsBack(minimized.map((card) => card.id));
   let { waitingCardId } = presentTask(detail, useShellStore.getState().cards);
   if (!waitingCardId && showableRequiredAction(detail)) {
     const shown = await window.infinitary.task.run(value.taskId, "show-card");

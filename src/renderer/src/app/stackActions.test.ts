@@ -1104,7 +1104,7 @@ describe("put every card aside or bring them back (INF-4002)", () => {
 
     owned = [{ ...inf, minimized: true }, { ...mate, minimized: true }, web, asideWeb];
     answer();
-    await vi.waitFor(() => expect(state().goingAsideCardIds).toEqual([]));
+    await vi.waitFor(() => expect(state().cardMoves).toEqual([]));
     await vi.waitFor(() => expect(state().cards).toEqual(owned));
     expect(stackIds()).toEqual([]);
 

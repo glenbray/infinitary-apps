@@ -3,6 +3,7 @@ import { cpSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer as createNetServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { cardSchema } from "@shared/cards";
+import { ANSWER_LOST } from "@shared/connection";
 import type { DeviceGrant } from "@shared/devices";
 import type { HomeMoved } from "@shared/homeMove";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -750,6 +751,8 @@ describe("the device's side of the connection", () => {
     await air.until(() => at.asked.some((entry) => entry.channel === "inf:cards:list"));
     air.sockets.at(-1)?.terminate();
     await expect(asked).rejects.toBeInstanceOf(HomeOutOfReachError);
+    // The window tells a lost answer from a refusal by these words alone (cardMoves.ts).
+    await expect(asked).rejects.toThrow(ANSWER_LOST);
     await air.until(() => air.catchUps.length === 2);
     expect(at.asked.filter((entry) => entry.channel === "inf:cards:list")).toHaveLength(1);
   });
