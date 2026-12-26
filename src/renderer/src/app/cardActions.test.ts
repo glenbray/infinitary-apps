@@ -659,8 +659,6 @@ describe("card action receipts", () => {
     }
   });
 
-  // INF-8051's review: the home can change while a press's marks draw, so the send is checked
-  // again by the rule the home takes when it goes, here a count of four.
   // Issue #2441: Got it takes the note away at the press, so words that can never go must stop it first.
   it("keeps a note up with its words when they are too long for Got it, and sends nothing", async () => {
     const noteDone = vi.fn(async () => undefined);
@@ -678,6 +676,8 @@ describe("card action receipts", () => {
     expect(noteDone).not.toHaveBeenCalled();
   });
 
+  // INF-8051's review: the home can change while a press's marks draw, so the send is checked
+  // again by the rule the home takes when it goes, here a count of four.
   it("keeps a reply, a choice and a note's press whose home became older while drawing", async () => {
     const ipc = request();
     const noteDone = vi.fn(async () => undefined);
