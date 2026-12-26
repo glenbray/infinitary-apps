@@ -140,13 +140,12 @@ test("a window far from its home moves a card at the press, and keeps it where t
       await expect(pagerAt(page, 2, 2)).toBeVisible();
     });
 
-    await test.step("a task with no card lights its row at the press, and its record waits for the home's facts", async () => {
+    await test.step("a task with no card lights its row and takes the stage at the press, and fills in once the home answers", async () => {
       await openGroup(page, "backlog");
       slowed.slowTo(0);
       await pressRow(page, plainKey);
       await expect(nowRow(page, plainKey)).toHaveAttribute("data-now-selected", "");
-      await expect(recordCard(page)).toHaveCount(0);
-      await expect(shownCard(page, LAST)).toBeVisible();
+      await expect(recordCard(page)).toHaveAttribute("data-task-record", "door");
       slowed.slowTo(FAST);
       await expectRecordBody(page);
     });
