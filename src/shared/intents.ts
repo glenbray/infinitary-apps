@@ -20,7 +20,9 @@ import { type Card, onStage } from "./cards";
  * which retires it or takes it back with the unconfirmed words (a push the
  * reconnect replays only retires, since it can predate the change); and a target
  * that changed under it (a revised card, a closed task) voids it. Nothing is
- * queued or sent again.
+ * queued or sent again. The desktop window lets an accepted card move go at
+ * the next cards push whatever it shows, since the home pushes before it
+ * answers.
  *
  * `seen` is the exception: it is the view's own report that it drew a card's
  * update, so a refusal or a lost result takes it back quietly, with no words,

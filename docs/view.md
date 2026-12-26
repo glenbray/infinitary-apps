@@ -849,7 +849,8 @@ Each move settles as the shared intent table says (`src/shared/intents.ts`, "How
 - A refusal puts the card back where the last list has it, with the reason on the card and the words typed in it kept (`heldCardIds`).
 - A move whose answer the connection lost stays drawn (`ANSWER_LOST`, `src/shared/connection.ts`).
   The window reads the cards once the link is back, which keeps the move or puts the card back with that reason.
-- A move the first mate's computer took and no list shows within 15 seconds is let go quietly.
+- Once the first mate's computer took a move, the next list ends it whatever it shows, since that computer sends its list before it answers.
+  With no list within 15 seconds the move is let go quietly.
 
 Nothing is queued or sent again.
 A row under Waiting on you whose cards are put aside shows the newest one at the press too (`openTask`).

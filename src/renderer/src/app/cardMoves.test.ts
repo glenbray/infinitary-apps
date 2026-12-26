@@ -150,6 +150,20 @@ describe("a card moved before the home answers", () => {
     expect(stage()).toEqual(["choice"]);
   });
 
+  // Found by the check of every order below, run once at seven events: a
+  // crowded link dropped the list that showed the card back on the stage.
+  it("a bring back the home took ends at the next list, where another device put it aside again", async () => {
+    // The window's own read after the answer is still on its way.
+    const home = farHome(() => new Promise(() => {}));
+    const aside = { ...CHOICE, minimized: true as const };
+    state().applyCards([aside]);
+    state().focusCard("choice");
+    await home.answer();
+    expect(stage()).toEqual(["choice"]);
+    state().applyCards([aside]);
+    expect(stage()).toEqual([]);
+  });
+
   it("a card its author revised meanwhile is shown in its new version", () => {
     farHome();
     state().applyCards([CHOICE]);
@@ -180,7 +194,7 @@ describe("a card moved before the home answers", () => {
     },
   );
 
-  it("an accepted move no list ever shows goes back after 15 seconds", async () => {
+  it("an accepted move no list ever follows goes back after 15 seconds", async () => {
     vi.useFakeTimers();
     const home = farHome();
     state().applyCards([CHOICE]);
@@ -198,18 +212,22 @@ describe("a card moved before the home answers", () => {
  * The rule every order of events must keep: a card stays drawn where the
  * captain last put it until the home shows what became of the press, refuses
  * it, changes the card, or is read again after a dropped link; and once no
- * press waits, the window draws exactly the home's list.
+ * press waits, the window draws exactly the home's list. A bring back names
+ * no version of the card, so after a change the window may draw it either way
+ * until the home takes it.
  *
  * Every order of `EVENTS` events is run on the real store over a link that
  * keeps each side's order: the captain's presses, the home taking or refusing
  * the next one, the card's author revising it, another device putting it
  * aside, the next message arriving, and the link dropping and coming back.
+ * A crowded link sends only the newest list still waiting (docs/connection.md,
+ * "Pacing and liveness"), so an answer can come before the list that shows it.
  */
 describe("every order of presses, answers, lists and drops", () => {
   const EVENTS = 6;
   type Place = "stage" | "aside" | "closed";
   /** `waits` until something told the window what became of it; `lost` once its answer can no longer come. */
-  type Press = { to: Place; offer: string; waits: boolean; lost: boolean };
+  type Press = { to: Place; offer: string; waits: boolean; changed: boolean; lost: boolean };
   type Ask = { press?: Press; done: (value: unknown) => void; fail: (error: Error) => void };
   /** What the home sent: its list, with the presses it had taken by then, or an answer. */
   type Message = { list?: Card[]; taken: readonly Press[]; answers?: Ask; refused?: boolean };
@@ -221,7 +239,7 @@ describe("every order of presses, answers, lists and drops", () => {
   };
 
   /** Runs one order; `pick` chooses among the events possible at each step. */
-  async function run(pick: (choices: number) => number): Promise<void> {
+  async function run(crowded: boolean, pick: (choices: number) => number): Promise<void> {
     let owned: Card[] = [NOTE];
     let listed = owned;
     let link = 0;
@@ -249,6 +267,7 @@ describe("every order of presses, answers, lists and drops", () => {
 
     const change = (next: Card[]) => {
       owned = next;
+      if (crowded) sent = sent.filter((message) => message.answers);
       sent.push({ list: owned, taken: [...taken] });
     };
     const put = (to: Place) =>
@@ -259,24 +278,32 @@ describe("every order of presses, answers, lists and drops", () => {
           );
     const press = (to: Place, act: (drawn: Card) => unknown) => () => {
       const drawn = findNote(state().cards) as Card;
-      presses.push({ to, offer: drawn.offerId as string, waits: true, lost: false });
+      presses.push({
+        to,
+        offer: drawn.offerId as string,
+        waits: true,
+        changed: false,
+        lost: false,
+      });
       act(drawn);
     };
     const arrive = ({ list, taken: shown, answers, refused }: Message) => {
       if (list) {
         listed = list;
         const offer = findNote(list)?.offerId;
-        for (const entry of presses)
+        for (const entry of presses) {
+          entry.changed ||= offer !== entry.offer;
           if (
             shown.includes(entry) ||
-            // Another version of the card, or no card at all.
-            offer !== entry.offer ||
+            !offer ||
+            (entry.to !== "stage" && entry.changed) ||
             // The list read again at the return says how a lost press ended.
             (answers && entry.lost)
           )
             entry.waits = false;
+        }
       }
-      if (answers?.press) answers.press.waits = false;
+      if (refused && answers?.press) answers.press.waits = false;
       if (refused) answers?.fail(new Error("Not now."));
       else if (answers) answers.done(list ?? { ok: true });
       else if (list) state().applyCards(list);
@@ -360,26 +387,33 @@ describe("every order of presses, answers, lists and drops", () => {
       const last = presses.at(-1);
       if (!presses.some((entry) => entry.waits))
         expect(state().cards, `as the home lists it: ${order}`).toEqual(listed);
-      else if (last?.waits)
+      else if (last?.waits && !(last.changed && placeIn(state().cards) === placeIn(listed)))
         expect(placeIn(state().cards), `where it was put: ${order}`).toBe(last.to);
     }
   }
 
-  it(`keeps the card where it was put, then as the home lists it, in every order of ${EVENTS} events`, async () => {
-    // Each step's choice and how many it had, counted up like an odometer.
-    const path: { at: number; of: number }[] = [];
-    do {
-      let step = 0;
-      await run((of) => {
-        const at = path[step]?.at ?? 0;
-        path[step] = { at, of };
-        step += 1;
-        return at;
-      });
-      while ((path.at(-1)?.at ?? 0) + 1 >= (path.at(-1)?.of ?? Number.POSITIVE_INFINITY))
-        path.pop();
-      const turn = path.at(-1);
-      if (turn) turn.at += 1;
-    } while (path.length > 0);
-  }, 60_000);
+  it.each([
+    ["every list", false],
+    ["only the newest list waiting", true],
+  ])(
+    `keeps the card where it was put, then as the home lists it, in every order of ${EVENTS} events, over a link that sends %s`,
+    async (_link, crowded) => {
+      // Each step's choice and how many it had, counted up like an odometer.
+      const path: { at: number; of: number }[] = [];
+      do {
+        let step = 0;
+        await run(crowded, (of) => {
+          const at = path[step]?.at ?? 0;
+          path[step] = { at, of };
+          step += 1;
+          return at;
+        });
+        while ((path.at(-1)?.at ?? 0) + 1 >= (path.at(-1)?.of ?? Number.POSITIVE_INFINITY))
+          path.pop();
+        const turn = path.at(-1);
+        if (turn) turn.at += 1;
+      } while (path.length > 0);
+    },
+    60_000,
+  );
 });

@@ -25,18 +25,21 @@ export type CardMove = { intent: CardMoveIntent } & (
   | { state: "lost"; words: string }
 );
 
-/** How long an accepted move waits for a list that shows it: the table's 15 seconds. */
+/** How long an accepted move waits for the next list: the table's 15 seconds. */
 export const ACCEPTED_MOVE_WAIT_MS = 15_000;
 
 /**
  * The moves `listed` leaves unsettled. A card's moves settle in the order
  * they were sent: while an earlier one waits, the list predates it, so what
- * it says of a later one is no evidence.
+ * it says of a later one is no evidence. The owner sends its list before it
+ * answers, so a list that comes after an answer already counts that move,
+ * whatever it shows: a crowded link may have dropped the list that showed it.
  */
 export function unsettledMoves(moves: readonly CardMove[], listed: readonly Card[]): CardMove[] {
   const waiting = new Set<string>();
-  return moves.filter(({ intent }) => {
-    if (!waiting.has(intent.card) && cardEvidence(intent, listed) !== "lacks") return false;
+  return moves.filter(({ intent, state }) => {
+    const settled = state === "accepted" || cardEvidence(intent, listed) !== "lacks";
+    if (settled && !waiting.has(intent.card)) return false;
     waiting.add(intent.card);
     return true;
   });
@@ -93,18 +96,14 @@ export async function confirmMove(
     }
     return false;
   }
-  const { cardMoves, ownedCards } = get();
-  const at = cardMoves.findIndex((move) => move.intent === intent);
-  if (at < 0) return true;
-  // The owner answers in the order asked, so this answer covers the card's earlier moves.
-  const listed = cardEvidence(intent, ownedCards) !== "lacks";
-  set({
-    cardMoves: cardMoves.flatMap((move, index): CardMove[] => {
-      if (index === at) return listed ? [] : [{ intent, state: "accepted" }];
-      return index < at && move.intent.card === intent.card ? [] : [move];
-    }),
-  });
-  if (!listed) setTimeout(() => letGo(get, set, [intent]), ACCEPTED_MOVE_WAIT_MS);
+  // The list that shows it usually came first and settled it. A crowded link may bring a newer one later.
+  if (!get().cardMoves.some((move) => move.intent === intent)) return true;
+  set((s) => ({
+    cardMoves: s.cardMoves.map((move) =>
+      move.intent === intent ? { intent, state: "accepted" } : move,
+    ),
+  }));
+  setTimeout(() => letGo(get, set, [intent]), ACCEPTED_MOVE_WAIT_MS);
   return true;
 }
 
