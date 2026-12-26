@@ -31,9 +31,10 @@ export const ACCEPTED_MOVE_WAIT_MS = 15_000;
 /**
  * The moves `listed` leaves unsettled. A card's moves settle in the order
  * they were sent: while an earlier one waits, the list predates it, so what
- * it says of a later one is no evidence. The owner sends its list before it
- * answers, so a list that comes after an answer already counts that move,
- * whatever it shows: a crowded link may have dropped the list that showed it.
+ * it says of a later one is no evidence. The owner takes a move before it
+ * answers and the link keeps that order, so a list after the answer already
+ * counts the move, whatever it shows: a crowded link may have dropped the
+ * list that showed it.
  */
 export function unsettledMoves(moves: readonly CardMove[], listed: readonly Card[]): CardMove[] {
   const waiting = new Set<string>();
