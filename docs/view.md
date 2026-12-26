@@ -857,6 +857,7 @@ Each move settles as the shared intent table says (`src/shared/intents.ts`, "How
 Nothing is queued or sent again.
 A row under Waiting on you whose cards are put aside shows the newest one at the press too (`openTask`).
 A row whose task has no card lights and selects its record at the press.
+Two such rows still wait, since the first mate's computer has to put their card up first: a question put off with Not now, and a plan card away for its critique.
 The stage keeps the card before it drawn until the record's facts have been read, or its hold ends (`docs/renderer.md`, "Replacement presentation and the prepared successor").
 Resting the pointer on the row reads those facts ahead of the click.
 A call's voice waits up to two seconds for the first mate's computer to take a move before it says it (`docs/live-voice.md`, "Moving through the cards").
