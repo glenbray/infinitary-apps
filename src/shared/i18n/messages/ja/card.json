@@ -474,6 +474,7 @@
   "cardMoveBackStay": "{provider} のままにする",
   "cardMoveBackStayHere": "現在のプロバイダのままにする",
   "cardMoveBackTitle": "一等航海士を {provider} に戻しますか？",
+  "cardMoveLost": "接続が切れたため、このカードへの変更は反映されませんでした。",
   "cardNoteAnnotate": "注釈を付ける",
   "cardNoteCancel": "キャンセル",
   "cardNoteCommentLabel": "この部分へのコメント",

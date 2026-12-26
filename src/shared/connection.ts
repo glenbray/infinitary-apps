@@ -305,9 +305,10 @@ export const FRAME_REFUSAL =
 /**
  * The words a view's link refuses a request with when it dropped before the answer: whether the
  * home did it is unknown, where every other refusal means it did not (docs/view.md). Only the
- * words cross to the window, which reads that difference from them.
+ * words cross to the window, which reads that difference from them and words a card move's loss
+ * itself (`cardMoveLost`).
  */
-// i18n-exempt: a connection refusal, as every other refusal the link answers is English
+// i18n-exempt: the link's signal to the window, as every other refusal it answers is English
 export const ANSWER_LOST = "The connection to the other computer went mid-request.";
 
 const versionSchema = z.string().regex(/^\d+\.\d+\.\d+$/);

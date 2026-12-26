@@ -555,6 +555,7 @@
   "cardMoveBackStay": "Zůstat u poskytovatele {provider}",
   "cardMoveBackStayHere": "Zůstat u současného poskytovatele",
   "cardMoveBackTitle": "Přesunout vašeho prvního důstojníka zpět k poskytovateli {provider}?",
+  "cardMoveLost": "Připojení se přerušilo, takže se vaše změna této karty neprovedla.",
   "cardNoteAnnotate": "Připomínkovat",
   "cardNoteCancel": "Zrušit",
   "cardNoteCommentLabel": "Komentovat tuto část",

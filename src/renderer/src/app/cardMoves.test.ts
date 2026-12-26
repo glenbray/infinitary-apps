@@ -137,6 +137,19 @@ describe("a card moved before the home answers", () => {
     expect(state().replyDrafts.note).toBe("Send it to the harbour office too");
   });
 
+  // docs/view.md, "A card moves at the press": a card put back aside keeps its reason.
+  it("a refused bring back puts the card aside again and says why once it is next brought back", async () => {
+    const home = farHome();
+    state().applyCards([{ ...CHOICE, minimized: true }]);
+    state().focusCard("choice");
+    await home.refuse("This card changed while you were away.");
+    expect(stage()).toEqual([]);
+
+    state().focusCard("choice");
+    expect(stage()).toEqual(["choice"]);
+    expect(state().cardActionErrors).toEqual({ choice: "This card changed while you were away." });
+  });
+
   // Found by the check of every order below: the list the window held said
   // "on the stage", which is where the refused press left it, not an answer.
   it("a refused put aside leaves the bring back pressed after it drawn", async () => {
@@ -174,7 +187,12 @@ describe("a card moved before the home answers", () => {
   });
 
   it.each([
-    ["never reached the home", [CHOICE], ["choice"], { choice: ANSWER_LOST }],
+    [
+      "never reached the home",
+      [CHOICE],
+      ["choice"],
+      { choice: "The connection dropped, so your change to this card was not made." },
+    ],
     ["reached the home", [{ ...CHOICE, minimized: true as const }], [], {}],
   ])(
     "a link that dropped before the answer keeps the card away until its return, when the press %s",

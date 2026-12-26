@@ -844,11 +844,13 @@ The window keeps the last card list it was sent untouched, and beside it a ledge
 The first mate's own window draws them the same way.
 Each move settles as the shared intent table says (`src/shared/intents.ts`, "How an intent settles"):
 
-- A list that shows the move, or a card its author changed meanwhile, ends it with nothing moving.
+- A list that shows the move ends it with nothing moving.
+- A card its author changed meanwhile ends it too, and shows where that list has it, in its new version.
   While an earlier move of the same card still waits, a list says nothing about the later one.
 - A refusal puts the card back where the last list has it, with the reason on the card and the words typed in it kept (`heldCardIds`).
+  A card put back aside keeps its reason until it is next brought back, which shows it.
 - A move whose answer the connection lost stays drawn (`ANSWER_LOST`, `src/shared/connection.ts`).
-  The window reads the cards once the link is back, which keeps the move or puts the card back with that reason.
+  The window reads the cards once the link is back, which keeps the move or puts the card back and says the connection dropped.
 - Once the first mate's computer took a move, the next list ends it whatever it shows, since a list sent after the answer already counts the move.
   With no list within 15 seconds the move is let go quietly.
 

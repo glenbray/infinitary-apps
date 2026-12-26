@@ -7,7 +7,7 @@ import { buildPairingLink, parsePairingLink } from "../../src/shared/devices";
 import { scratchDir } from "../helpers/scratchDirs";
 import { slowLink } from "../helpers/slowLink";
 import { type LaunchedApp, launchApp } from "./launch";
-import { expandDock, nowRow, pressRow } from "./rails";
+import { expandDock, expectRecordBody, nowRow, openGroup, pressRow, recordCard } from "./rails";
 import { cardLeave, noteDone, pagerAt, showCard, shownCard } from "./stack";
 
 /**
@@ -26,10 +26,13 @@ const FAST = 64 * 1024 * 1024;
 function seedHome() {
   const dir = scratchDir("infinitary-far-home-");
   const db = openDatabase(dir);
-  const { key } = seedTask(new TaskService({ db, strict: true }), {
-    id: "berth",
-    title: "Berth the survey boat",
-    status: "idle",
+  const tasks = new TaskService({ db, strict: true });
+  const { key } = seedTask(tasks, { id: "berth", title: "Berth the survey boat", status: "idle" });
+  const { key: plainKey } = seedTask(tasks, {
+    id: "door",
+    title: "Repaint the harbour office door",
+    status: "queued",
+    startPolicy: "on-request",
   });
   const store = new CardStore(db);
   const now = Date.now();
@@ -50,7 +53,7 @@ function seedHome() {
   store.upsert(card("note", NOTE, 50));
   store.upsert(card("last", LAST, 10));
   db.close();
-  return { dir, key };
+  return { dir, key, plainKey };
 }
 
 /** The cards the home itself lists, and which of them it holds put aside. */
@@ -73,7 +76,7 @@ const inReach = (page: Page) =>
   });
 
 test("a window far from its home moves a card at the press, and keeps it where the home has it", async () => {
-  const { dir, key } = seedHome();
+  const { dir, key, plainKey } = seedHome();
   const opened: LaunchedApp[] = [];
   let link: Awaited<ReturnType<typeof slowLink>> | undefined;
   try {
@@ -135,6 +138,17 @@ test("a window far from its home moves a card at the press, and keeps it where t
       await inReach(page);
       await expect(shownCard(page, LAST)).toBeVisible();
       await expect(pagerAt(page, 2, 2)).toBeVisible();
+    });
+
+    await test.step("a task with no card lights its row at the press, and its record waits for the home's facts", async () => {
+      await openGroup(page, "backlog");
+      slowed.slowTo(0);
+      await pressRow(page, plainKey);
+      await expect(nowRow(page, plainKey)).toHaveAttribute("data-now-selected", "");
+      await expect(recordCard(page)).toHaveCount(0);
+      await expect(shownCard(page, LAST)).toBeVisible();
+      slowed.slowTo(FAST);
+      await expectRecordBody(page);
     });
   } finally {
     for (const app of opened.reverse()) await app.close();

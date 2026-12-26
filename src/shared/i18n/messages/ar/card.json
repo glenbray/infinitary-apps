@@ -609,6 +609,7 @@
   "cardMoveBackStay": "البقاء على {provider}",
   "cardMoveBackStayHere": "البقاء على المزوّد الحالي",
   "cardMoveBackTitle": "هل تعيد نائب القبطان إلى {provider}؟",
+  "cardMoveLost": "انقطع الاتصال، لذا لم يُنفَّذ تغييرك على هذه البطاقة.",
   "cardNoteAnnotate": "إضافة ملاحظة",
   "cardNoteCancel": "إلغاء",
   "cardNoteCommentLabel": "تعليق على هذا الجزء",

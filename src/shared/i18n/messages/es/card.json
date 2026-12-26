@@ -528,6 +528,7 @@
   "cardMoveBackStay": "Seguir en {provider}",
   "cardMoveBackStayHere": "Seguir en el proveedor actual",
   "cardMoveBackTitle": "¿Devolver a tu primer oficial a {provider}?",
+  "cardMoveLost": "Se perdió la conexión, así que tu cambio en esta tarjeta no se aplicó.",
   "cardNoteAnnotate": "Anotar",
   "cardNoteCancel": "Cancelar",
   "cardNoteCommentLabel": "Comentar esta parte",

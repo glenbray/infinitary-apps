@@ -1,5 +1,6 @@
 import type { Card } from "@shared/cards";
 import { ANSWER_LOST } from "@shared/connection";
+import * as m from "@shared/i18n/messages.generated";
 import { type CardIntent, cardEvidence } from "@shared/intents";
 import { readCardsAgain } from "./cardsReadAgain";
 import { withoutKey } from "./stack";
@@ -19,11 +20,8 @@ export type CardMoveIntent = CardIntent &
     | { kind: "bringBack" }
   );
 
-/** One move and how its request stands; `lost` carries the words it is taken back with. */
-export type CardMove = { intent: CardMoveIntent } & (
-  | { state: "sent" | "accepted" }
-  | { state: "lost"; words: string }
-);
+/** One move and how its request stands: `lost` when the link dropped before the answer. */
+export type CardMove = { intent: CardMoveIntent; state: "sent" | "accepted" | "lost" };
 
 /** How long an accepted move waits for the next list: the table's 15 seconds. */
 export const ACCEPTED_MOVE_WAIT_MS = 15_000;
@@ -62,8 +60,9 @@ export function heldCardIds(s: Pick<ShellState, "cards" | "cardMoves">): Set<str
 export function drawMoves(get: ShellGet, set: ShellSet, intents: readonly CardMoveIntent[]): void {
   set((s) => ({
     cardMoves: [...s.cardMoves, ...intents.map((intent) => ({ intent, state: "sent" as const }))],
+    // A card put aside shows no reason, so one it was put back with waits for this opening.
     cardActionErrors: intents.reduce(
-      (errors, intent) => withoutKey(errors, intent.card),
+      (errors, intent) => (intent.kind === "bringBack" ? errors : withoutKey(errors, intent.card)),
       s.cardActionErrors,
     ),
   }));
@@ -88,7 +87,7 @@ export async function confirmMove(
     if (words === ANSWER_LOST)
       set((s) => ({
         cardMoves: s.cardMoves.map((move) =>
-          move.intent === intent ? { intent, state: "lost", words } : move,
+          move.intent === intent ? { intent, state: "lost" } : move,
         ),
       }));
     else {
@@ -120,7 +119,7 @@ export function moveCard(
 
 /**
  * Reads the cards once the link is back and settles each move whose answer
- * it lost: the list shows it done, or takes it back with its words. The
+ * it lost: the list shows it done, or takes it back and says why. The
  * return may replay pushes from before the press and reads no cards itself,
  * so without this read such a move would stay drawn.
  */
@@ -129,11 +128,11 @@ export async function takeBackLostMoves(get: ShellGet, set: ShellSet): Promise<v
   if (lost.length === 0) return;
   await readCardsAgain(get, (listed) => {
     // A card's last lost move is where it was left, so only that one is missed.
-    const last = new Map(lost.map((move) => [move.intent.card, move]));
+    const last = new Map(lost.map(({ intent }) => [intent.card, intent]));
     const words = Object.fromEntries(
       [...last.values()]
-        .filter(({ intent }) => cardEvidence(intent, listed) === "lacks")
-        .map((move) => [move.intent.card, move.words]),
+        .filter((intent) => cardEvidence(intent, listed) === "lacks")
+        .map((intent) => [intent.card, m.cardMoveLost()]),
     );
     letGo(
       get,

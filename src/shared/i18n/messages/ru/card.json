@@ -555,6 +555,7 @@
   "cardMoveBackStay": "Оставить провайдера {provider}",
   "cardMoveBackStayHere": "Оставить текущего провайдера",
   "cardMoveBackTitle": "Вернуть вашего старпома к провайдеру {provider}?",
+  "cardMoveLost": "Соединение прервалось, поэтому ваше изменение этой карточки не применено.",
   "cardNoteAnnotate": "Пометить",
   "cardNoteCancel": "Отменить",
   "cardNoteCommentLabel": "Комментарий к этой части",
