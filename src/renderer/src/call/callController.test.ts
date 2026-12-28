@@ -397,18 +397,10 @@ it("answers a bring-back with the card in front once the home brought the cards 
     view: "home",
   });
   const SAVED_AFTER_MS = 300;
-  // The minus's request on the home, which saves each card back a moment later. The window
-  // draws both cards back at the press, so an answer given on that drawing comes before the save.
-  let answersBeforeSaved: number | undefined;
+  // The minus's request on the home, which saves each card back a moment later.
   Object.assign(window.infinitary, {
     cards: {
-      minimize: () =>
-        new Promise((saved) =>
-          setTimeout(() => {
-            answersBeforeSaved ??= stage.computer.moved.length;
-            saved({ ok: true });
-          }, SAVED_AFTER_MS),
-        ),
+      minimize: () => new Promise((saved) => setTimeout(() => saved({ ok: true }), SAVED_AFTER_MS)),
       list: async () => [first, second],
     },
   });
@@ -420,7 +412,6 @@ it("answers a bring-back with the card in front once the home brought the cards 
     move: "cards.minimize-all",
   });
   await vi.waitFor(() => expect(stage.computer.moved).toHaveLength(1), { timeout: 2_000 });
-  expect(answersBeforeSaved).toBe(0);
   expect(stage.computer.moved).toEqual([{ moveId: "move-1", ran: true, cardId: "card-a" }]);
 });
 

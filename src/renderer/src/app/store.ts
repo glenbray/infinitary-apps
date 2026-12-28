@@ -34,7 +34,6 @@ import { type AppearanceSlice, appearanceSlice } from "./appearance";
 import { askThread } from "./askThread";
 import { type CardSlice, cardSlice } from "./cardActions";
 import { startCardDrafts } from "./cardDrafts";
-import { takeBackLostMoves } from "./cardMoves";
 import { readCardsAgain } from "./cardsReadAgain";
 import { type ComposerSlice, composerSlice, mainInputHeld, mainSendWaits } from "./composer";
 import { keepWordsByFirstMate } from "./firstMateWords";
@@ -488,8 +487,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     // the cards again once control is back.
     const offBefore = isView(before) && before.controlOff === true;
     const offNow = isView(thisMac) && thisMac.controlOff === true;
-    if (offNow && !offBefore)
-      set({ cards: [], ownedCards: [], cardMoves: [], threads: {}, view: "home" });
+    if (offNow && !offBefore) set({ cards: [], threads: {}, view: "home" });
     if (isView(before) && changesOff(before) && !changesOff(thisMac)) {
       // Changes are on again: what said they were off goes, the words stay.
       const off = changesOffWords(before);
@@ -521,8 +519,6 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     } else if (linkCameBack(before, thisMac)) {
       void windowReads.welcome(false);
     }
-    // Read again at the next return when this read fails too.
-    if (linkCameBack(before, thisMac)) void takeBackLostMoves(get, set).catch(() => {});
   },
   resync: async () => {
     set({ cardsSnapshotLoaded: false });

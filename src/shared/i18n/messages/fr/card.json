@@ -528,7 +528,6 @@
   "cardMoveBackStay": "Rester sur {provider}",
   "cardMoveBackStayHere": "Rester sur le fournisseur actuel",
   "cardMoveBackTitle": "Ramener votre second sur {provider} ?",
-  "cardMoveLost": "La connexion a été coupée, votre changement sur cette carte n’a donc pas été appliqué.",
   "cardNoteAnnotate": "Annoter",
   "cardNoteCancel": "Annuler",
   "cardNoteCommentLabel": "Commentaire sur cette partie",

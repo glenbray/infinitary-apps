@@ -501,7 +501,6 @@
   "cardMoveBackStay": "Bei {provider} bleiben",
   "cardMoveBackStayHere": "Beim aktuellen Anbieter bleiben",
   "cardMoveBackTitle": "Deinen ersten Offizier zurück zu {provider} verschieben?",
-  "cardMoveLost": "Die Verbindung ist abgebrochen, deshalb wurde deine Änderung an dieser Karte nicht übernommen.",
   "cardNoteAnnotate": "Anmerken",
   "cardNoteCancel": "Abbrechen",
   "cardNoteCommentLabel": "Diesen Teil kommentieren",

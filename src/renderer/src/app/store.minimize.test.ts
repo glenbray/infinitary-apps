@@ -92,12 +92,13 @@ describe("bringing back a card that was put away", () => {
     expect(state()).toMatchObject({ cardIndex: 1, cardFocusTarget: "card-b" });
   });
 
-  // Issue #2441: a tile for a card put away shows it at the press, before its owner answered.
-  it("shows a tile's card put away in front of the conversation at the press", async () => {
-    minimize.mockReturnValue(new Promise(() => {}));
+  // As main kept it: a tile for a card put away leaves the conversation in front until the card is back.
+  it("keeps the conversation in front while a tile's card put away comes back, then shows it", async () => {
+    stackThere = [WELCOME, FIX];
     state().openConversation();
 
     state().openCardFromConversation("card-b");
+    expect(conversationShown(state())).toBe(true);
     await settle();
 
     expect(conversationShown(state())).toBe(false);

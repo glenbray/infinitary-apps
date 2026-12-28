@@ -20,8 +20,8 @@ export type VoiceMoveRun =
   | { ran: false; refusal: string }
   /**
    * It ran; `target` is the card it brings to the front, `from` where that card stood,
-   * `leaves` the card it puts aside and `brings` the cards it brings back. The window
-   * draws these at once, before the home has answered (`moveUnanswered`).
+   * `leaves` the card it puts aside and `brings` the cards it brings back, which move
+   * only once the home saved them and the window read the cards again.
    */
   | {
       ran: true;
@@ -121,14 +121,7 @@ async function showSection(
 /** How much of a section's name its refusal says, so the answer fits the wire (`callMovedSchema`). */
 const SECTION_REFUSED_NAME = 120;
 
-/** Whether the home still has to say that it took a move of a card in `ids`. */
-export function moveUnanswered(ids: readonly string[]): boolean {
-  return useShellStore
-    .getState()
-    .cardMoves.some((move) => move.state !== "accepted" && ids.includes(move.intent.card));
-}
-
-/** Whether every card in `ids` has left the put-aside list. */
+/** Whether every card in `ids` has left the put-aside list, as a bring-back saves them. */
 export function broughtBack(ids: readonly string[]): boolean {
   return !cardsPutAside(useShellStore.getState()).some((card) => ids.includes(card.id));
 }

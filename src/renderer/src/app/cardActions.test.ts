@@ -2,7 +2,6 @@ import type { CardNote } from "@shared/cardNotes";
 import {
   ANYTHING_ELSE_ANSWER,
   CARD_ANSWER_TEXT_MAX,
-  CARD_ANSWERS_MAX_BYTES,
   CARD_ANSWERS_TOO_LONG,
   type ShellEffect,
   type TurnImage,
@@ -635,8 +634,8 @@ describe("card action receipts", () => {
     }));
     drawing.pictures = [{ mimeType: "image/png", data: large, name: "marked-1" }];
     const note = card({ id: "note", status: "ready", body: "Drawn.", actions: [] });
-    useShellStore.getState().applyCards([...useShellStore.getState().cards, note]);
     useShellStore.setState({
+      cards: [useShellStore.getState().cards[0] as never, note],
       replyNotes: { choice: [NOTE], note: [NOTE] },
       replyImages: { choice: pasted, note: pasted },
     });
@@ -657,23 +656,6 @@ describe("card action receipts", () => {
       expect(useShellStore.getState().replyImages[id]).toEqual(pasted);
       expect(useShellStore.getState().replyNotes[id]).toEqual([NOTE]);
     }
-  });
-
-  // Issue #2441: Got it takes the note away at the press, so words that can never go must stop it first.
-  it("keeps a note up with its words when they are too long for Got it, and sends nothing", async () => {
-    const noteDone = vi.fn(async () => undefined);
-    vi.stubGlobal("window", { infinitary: { cards: { noteDone } } });
-    const note = card({ id: "note", status: "ready", body: "Drawn.", actions: [] });
-    useShellStore.getState().applyCards([note]);
-    const words = "x".repeat(CARD_ANSWERS_MAX_BYTES);
-    useShellStore.getState().setReplyDraft("note", words);
-
-    const pressed = useShellStore.getState().pressNote("note");
-    expect(useShellStore.getState().cards).toEqual([note]);
-    await pressed;
-    expect(useShellStore.getState().cardActionErrors.note).toBe(CARD_ANSWERS_TOO_LONG);
-    expect(useShellStore.getState().replyDrafts.note).toBe(words);
-    expect(noteDone).not.toHaveBeenCalled();
   });
 
   // INF-8051's review: the home can change while a press's marks draw, so the send is checked
@@ -1064,7 +1046,6 @@ describe("an ended card's corner", () => {
     expect(close).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(useShellStore.getState().replyDrafts.ended).toBeUndefined());
 
-    useShellStore.setState({ cards: [ended] });
     useShellStore.getState().closeCard("ended");
     await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
     expect(noteDone).toHaveBeenCalledTimes(1);

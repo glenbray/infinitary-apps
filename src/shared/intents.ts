@@ -8,8 +8,7 @@ import { type Card, onStage } from "./cards";
  * The phone's session is the first view built on it
  * (`ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneIntents.swift`);
  * every other view takes the same table (docs/ios.md, "Changes show at the
- * tap"), and the desktop window draws its `close`, `putAside`, `bringBack` and
- * `seen` (`src/renderer/src/app/cardMoves.ts`). Both replay one fixture,
+ * tap"). Both replay one fixture,
  * `ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneIntents.json`.
  *
  * How an intent settles, whatever its kind: a snapshot that holds the change
@@ -20,9 +19,7 @@ import { type Card, onStage } from "./cards";
  * which retires it or takes it back with the unconfirmed words (a push the
  * reconnect replays only retires, since it can predate the change); and a target
  * that changed under it (a revised card, a closed task) voids it. Nothing is
- * queued or sent again. The desktop window lets an accepted card move go at
- * the next cards snapshot whatever it shows, since the home took the move
- * before it answered.
+ * queued or sent again.
  *
  * `seen` is the exception: it is the view's own report that it drew a card's
  * update, so a refusal or a lost result takes it back quietly, with no words,

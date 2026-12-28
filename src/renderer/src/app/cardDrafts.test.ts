@@ -65,7 +65,6 @@ function windowWith(
   });
   let state = {
     cards: [],
-    cardMoves: [],
     cardsSnapshotLoaded: false,
     cardAnswers: {},
     replyDrafts: {},
@@ -114,30 +113,7 @@ function windowWith(
             Object.entries(state.reviewModelPicks).filter(([id]) => id !== "card-1"),
           ),
     });
-  /** Got it on the card, drawn at the press; `refuse` brings it back. */
-  const gotIt = () => {
-    const { cards } = state;
-    change({
-      cards: [],
-      cardMoves: [{ intent: { kind: "close", card: "card-1" }, state: "sent" }],
-    });
-    return {
-      refuse: () => change({ cards, cardMoves: [] }),
-      settle: () => change({ cardMoves: [] }),
-    };
-  };
-  return {
-    drafts,
-    draft,
-    healthcheck,
-    type,
-    stack,
-    live,
-    read,
-    pickModel,
-    gotIt,
-    state: () => state,
-  };
+  return { drafts, draft, healthcheck, type, stack, live, read, pickModel, state: () => state };
 }
 
 /** This window's own storage, as a node test has none. */
@@ -197,40 +173,6 @@ describe("startCardDrafts", () => {
       expect(at.drafts).not.toHaveBeenCalled();
       expect(at.draft).not.toHaveBeenCalled();
     }
-  });
-
-  // Issue #2441: Got it takes the card away before the first mate's computer answers.
-  it("keeps words typed just before a refused Got it over the older ones kept there", async () => {
-    vi.useFakeTimers();
-    const at = windowWith([CARD_DRAFTS]);
-    at.stack([{ id: "card-1" }]);
-    at.live({ cardId: "card-1", revision: 1, answers: [], words: "Start", notes: [] });
-    at.draft.mockImplementation(async (cardId, sent) => ({
-      draft: { cardId, revision: 2, answers: [], words: sent.words ?? "", notes: [] },
-    }));
-    await vi.runAllTimersAsync();
-    at.type("Start after the tide");
-    const press = at.gotIt();
-    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
-    expect(at.draft).not.toHaveBeenCalled();
-    press.refuse();
-    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
-    expect(at.state().replyDrafts["card-1"]).toBe("Start after the tide");
-    expect(at.draft.mock.calls.map(([, sent]) => sent.words)).toEqual(["Start after the tide"]);
-  });
-
-  it("lets the draft of a card go once its Got it settles", async () => {
-    vi.useFakeTimers();
-    const storage = stubStorage();
-    const at = windowWith([CARD_DRAFTS]);
-    at.stack([{ id: "card-1" }]);
-    at.live({ cardId: "card-1", revision: 1, answers: [], words: "Start", notes: [] });
-    await vi.runAllTimersAsync();
-    at.type("Start after the tide");
-    const press = at.gotIt();
-    expect([...storage.keys()]).toEqual(["infinitary.cardDraftBase.card-1"]);
-    press.settle();
-    expect([...storage.keys()]).toEqual([]);
   });
 
   it("reads every draft and sends a change once typing pauses when it has the change", async () => {

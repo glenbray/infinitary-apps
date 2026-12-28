@@ -11,7 +11,6 @@ import {
   spellingFor,
 } from "@shared/codeNames";
 import {
-  ANSWER_LOST,
   CONNECTION_CLOSE,
   type ConnectionCursor,
   FRAME_REFUSAL,
@@ -1537,7 +1536,7 @@ export class HomeLink {
 }
 
 function wentMidRequest(): HomeOutOfReachError {
-  return new HomeOutOfReachError(ANSWER_LOST);
+  return new HomeOutOfReachError(`The connection to the other ${COMPUTER.one} went mid-request.`);
 }
 
 /** Why a link ended a welcomed connection itself, which its close's log line names. */

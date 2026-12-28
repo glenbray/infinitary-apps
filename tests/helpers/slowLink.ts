@@ -35,8 +35,7 @@ function carry(from: Socket, to: Socket, rate: () => number, done?: () => void):
  * mobile link's carrier does, so the writes wait here rather than in the
  * writer's own socket (docs/connection.md, "Pacing and liveness"). `slowTo`
  * changes the rate down of a link in use; at 0 the bytes it holds stop, and
- * neither end hears the link is gone. `drop` ends the links in use with the
- * bytes they hold, and a new dial gets through.
+ * neither end hears the link is gone.
  */
 export async function slowLink(home: string, bytesPerSec: number, up?: number) {
   const [host, port] = home.split(":");
@@ -65,9 +64,6 @@ export async function slowLink(home: string, bytesPerSec: number, up?: number) {
     device.on("close", end);
     for (const socket of [device, upstream]) socket.on("error", end);
   });
-  const drop = () => {
-    for (const end of [...ends]) end();
-  };
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
@@ -79,9 +75,8 @@ export async function slowLink(home: string, bytesPerSec: number, up?: number) {
     slowTo: (next: number) => {
       rate = next;
     },
-    drop,
     close: async () => {
-      drop();
+      for (const end of [...ends]) end();
       server.close();
       await once(server, "close");
     },

@@ -2,7 +2,6 @@ import { CARD_DRAFTS } from "@shared/cardDrafts";
 import { fillShownBodies } from "../cards/draftFill";
 import { changesOff, isView } from "../devices/viewWords";
 import { ReadRound, windowReads } from "../plugins/reads/oneTime";
-import { heldCardIds } from "./cardMoves";
 import { type DraftBase, type DraftLocal, DraftSync, withDraftAnswers } from "./draftSync";
 import { homeTakesReviewModels } from "./reviewModelPicks";
 import { withoutKey } from "./stack";
@@ -217,17 +216,17 @@ export function startCardDrafts(
         continue;
       sync.changed(cardId, localOf(previous, cardId), localOf(state, cardId));
     }
-    if (state.cards !== previous.cards || state.cardMoves !== previous.cardMoves) {
+    if (state.cards !== previous.cards) {
       // A card that left lets its draft here go; one opened anew under the
       // same id, now or before this window started, also drops the picks,
       // words and notes this window held for its earlier opening, before
       // its body draws.
-      const held = heldCardIds(state);
-      for (const cardId of heldCardIds(previous))
-        if (!held.has(cardId)) {
-          sync.forget(cardId);
-          waitingWords.delete(cardId);
-          forgetTaken(cardId);
+      const present = new Set(state.cards.map((card) => card.id));
+      for (const card of previous.cards)
+        if (!present.has(card.id)) {
+          sync.forget(card.id);
+          waitingWords.delete(card.id);
+          forgetTaken(card.id);
         }
       const anew: string[] = [];
       const before = new Map(previous.cards.map((card) => [card.id, card.lifecycleId ?? null]));

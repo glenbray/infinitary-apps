@@ -331,7 +331,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const pressNote = useShellStore((s) => s.pressNote);
   const letThroughCardIds = useShellStore((s) => s.letThroughCardIds);
   const letThroughFocus = useShellStore((s) => s.letThroughFocus);
-  const cardMoves = useShellStore((s) => s.cardMoves);
+  const goingAsideCardIds = useShellStore((s) => s.goingAsideCardIds);
   const newPass = useShellStore((s) => s.newPass);
   const noteNewDrawn = useShellStore((s) => s.noteNewDrawn);
   // How the pager's last move went, for the page number's slide; it counts
@@ -1395,7 +1395,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     listView || listPlace
       ? listLines(
           { cards, heldBackCardIds, records },
-          cardsPutAside({ cards, letThroughCardIds, letThroughFocus, cardMoves }),
+          cardsPutAside({ cards, letThroughCardIds, letThroughFocus, goingAsideCardIds }),
         )
       : null;
   const workingIds = lines

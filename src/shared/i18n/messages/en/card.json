@@ -501,7 +501,6 @@
   "cardMoveBackStay": "Stay on {provider}",
   "cardMoveBackStayHere": "Stay on current provider",
   "cardMoveBackTitle": "Move your first mate back to {provider}?",
-  "cardMoveLost": "The connection dropped, so your change to this card was not made.",
   "cardNoteAnnotate": "Annotate",
   "cardNoteCancel": "Cancel",
   "cardNoteCommentLabel": "Comment on this part",

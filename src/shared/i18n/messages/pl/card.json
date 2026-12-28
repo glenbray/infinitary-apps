@@ -555,7 +555,6 @@
   "cardMoveBackStay": "Zostań przy dostawcy {provider}",
   "cardMoveBackStayHere": "Zostań przy obecnym dostawcy",
   "cardMoveBackTitle": "Przenieść twojego pierwszego oficera z powrotem do dostawcy {provider}?",
-  "cardMoveLost": "Połączenie zostało przerwane, więc Twoja zmiana na tej karcie nie została wprowadzona.",
   "cardNoteAnnotate": "Dodaj uwagi",
   "cardNoteCancel": "Anuluj",
   "cardNoteCommentLabel": "Skomentuj tę część",

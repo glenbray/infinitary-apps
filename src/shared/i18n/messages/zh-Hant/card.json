@@ -474,7 +474,6 @@
   "cardMoveBackStay": "留在 {provider}",
   "cardMoveBackStayHere": "留在目前提供方",
   "cardMoveBackTitle": "把你的大副移回 {provider}？",
-  "cardMoveLost": "連線中斷了，所以你對這張卡片的變更沒有生效。",
   "cardNoteAnnotate": "加註",
   "cardNoteCancel": "取消",
   "cardNoteCommentLabel": "對這個部分留言",
