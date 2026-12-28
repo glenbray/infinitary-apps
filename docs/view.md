@@ -840,7 +840,7 @@ On macOS it dials through macOS's own nc, as every device does (`docs/devices.md
 
 A row whose task has no card lights and opens its record at the press, however far away the first mate's computer is.
 The record shows the key, title and status from the Tasks list over a skeleton until its details arrive (`docs/renderer.md`, "Replacement presentation and the prepared successor").
-Resting the pointer on the row reads the details ahead of the click, and the record then opens whole, with no skeleton.
+Resting the pointer on the row until its summary opens reads the details ahead of the click; once they are in the window, the record opens whole, with no skeleton.
 Rows with a card to show still wait for the first mate's computer when that card has to come back first: one put aside, a question put off with Not now, and a card away for its critique or advice.
 
 ### When the first mate moves
