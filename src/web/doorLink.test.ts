@@ -1,4 +1,4 @@
-import { FRAME_REFUSAL } from "@shared/connection";
+import { ANSWER_LOST, FRAME_REFUSAL } from "@shared/connection";
 import { PROTOCOL_VERSION } from "@shared/protocolVersion";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readStaged, StagedTexts } from "../core/connection/stagedText";
@@ -232,6 +232,18 @@ describe("a request past half a frame, from a paired browser", () => {
     expect(socket.sent).toEqual([]);
     void link.invoke("inf:cards:list", []).catch(() => {});
     expect(socket.sent).toHaveLength(1);
+  });
+});
+
+// Issue #2441: the window keeps a card moved at the press until the link is back when these words
+// refuse it, and puts it back at once on any other (cardMoves.ts).
+describe("a change a paired browser made, whose connection dropped before the answer", () => {
+  it("is refused as an answer that was lost", async () => {
+    const { link, socket } = await connected();
+    const asked = link.invoke("inf:cards:minimize", ["harbour-berth"]);
+    const lost = expect(asked).rejects.toThrow(ANSWER_LOST);
+    await socket.dropped();
+    await lost;
   });
 });
 

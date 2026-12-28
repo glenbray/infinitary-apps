@@ -826,6 +826,8 @@ describe("the device's side of the connection", () => {
       const sent = air.link.invoke("inf:converse", MESSAGE);
       socket.terminate();
       await expect(sent).rejects.toBeInstanceOf(HomeOutOfReachError);
+      // The window reads a Got it that never arrived from these words alone (cardMoves.ts).
+      await expect(sent).rejects.toThrow(ANSWER_LOST);
       await expect(air.link.invoke("inf:app:healthcheck", [])).resolves.toMatchObject({ ok: true });
       expect(said(at)).toBe(0);
     });

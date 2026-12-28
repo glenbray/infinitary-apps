@@ -2,6 +2,7 @@ import type { Card } from "@shared/cards";
 import { ANSWER_LOST } from "@shared/connection";
 import * as m from "@shared/i18n/messages.generated";
 import { type CardIntent, cardEvidence } from "@shared/intents";
+import { linkCameBack } from "../devices/viewWords";
 import { readCardsAgain } from "./cardsReadAgain";
 import { withoutKey } from "./stack";
 import type { ShellGet, ShellSet, ShellState } from "./store";
@@ -80,17 +81,21 @@ export async function confirmMove(
   intent: CardMoveIntent,
   send: () => Promise<unknown>,
 ): Promise<boolean> {
+  const pressedOn = get().thisMac;
   try {
     await send();
   } catch (caught) {
     const words = caught instanceof Error ? caught.message : String(caught);
-    if (words === ANSWER_LOST)
+    if (words === ANSWER_LOST) {
       set((s) => ({
         cardMoves: s.cardMoves.map((move) =>
           move.intent === intent ? { intent, state: "lost" } : move,
         ),
       }));
-    else {
+      // The link asks a home that came back what became of a Got it, so its loss is told after
+      // the return that settled the others.
+      if (linkCameBack(pressedOn, get().thisMac)) void takeBackLostMoves(get, set).catch(() => {});
+    } else {
       letGo(get, set, [intent]);
       set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [intent.card]: words } }));
     }
@@ -124,9 +129,10 @@ export function moveCard(
  * so without this read such a move would stay drawn.
  */
 export async function takeBackLostMoves(get: ShellGet, set: ShellSet): Promise<void> {
-  const lost = get().cardMoves.filter((move) => move.state === "lost");
-  if (lost.length === 0) return;
+  if (!get().cardMoves.some((move) => move.state === "lost")) return;
   await readCardsAgain(get, (listed) => {
+    // Every loss known by now is of a request older than this link, so this list counts it too.
+    const lost = get().cardMoves.filter((move) => move.state === "lost");
     // A card's last lost move is where it was left, so only that one is missed.
     const last = new Map(lost.map(({ intent }) => [intent.card, intent]));
     const words = Object.fromEntries(

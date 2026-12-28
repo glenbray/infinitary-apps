@@ -8,6 +8,7 @@ import {
 } from "@shared/browsers";
 import { ownChannel, SPELLINGS } from "@shared/codeNames";
 import {
+  ANSWER_LOST,
   CONNECTION_CLOSE,
   CONNECTION_MAX_FRAME_BYTES,
   CONNECTION_PATH,
@@ -239,8 +240,7 @@ export class DoorLink {
     this.socket = null;
     const was = this.welcomed;
     this.welcomed = false;
-    for (const waiting of this.waiting.values())
-      waiting.reject(new Error("The connection to the first mate's computer went mid-request."));
+    for (const waiting of this.waiting.values()) waiting.reject(new Error(ANSWER_LOST));
     this.waiting.clear();
     if (was) this.options.onDropped();
     if (code === CONNECTION_CLOSE.unpaired) {

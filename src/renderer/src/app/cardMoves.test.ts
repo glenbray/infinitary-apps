@@ -212,6 +212,48 @@ describe("a card moved before the home answers", () => {
     },
   );
 
+  // docs/connection.md, "A message whose answer was lost": the link asks a home that came back
+  // what became of a Got it, so the window hears that it never arrived after the return.
+  it("a Got it that never arrived, told once the link is back, brings its note back and says why", async () => {
+    const home = farHome(() => [NOTE]);
+    state().applyCards([NOTE]);
+    void state().pressNote("note", NOTE);
+    state().applyThisMac(viewing(1));
+    await settle();
+    expect(stage()).toEqual([]);
+
+    await home.refuse(ANSWER_LOST);
+    expect(stage()).toEqual(["note"]);
+    expect(state().cardActionErrors).toEqual({
+      note: "The connection dropped, so your change to this card was not made.",
+    });
+    expect(home.cards.noteDone).toHaveBeenCalledTimes(1);
+  });
+
+  // Each loss told after the return reads the cards for itself, so two reads are out together.
+  it("a note pressed again after its lost Got it is not said to be lost a second time", async () => {
+    const TIDES = { ...NOTE, id: "tides", title: "The tide table is ready" };
+    const reads: ((listed: Card[]) => void)[] = [];
+    const home = farHome(() => new Promise((resolve) => reads.push(resolve)));
+    state().applyCards([NOTE, TIDES]);
+    void state().pressNote("note", NOTE);
+    void state().pressNote("tides", TIDES);
+    state().applyThisMac(viewing(1));
+    await home.refuse(ANSWER_LOST);
+    await home.refuse(ANSWER_LOST);
+
+    reads.shift()?.([NOTE, TIDES]);
+    await settle();
+    expect(stage()).toEqual(["note", "tides"]);
+    void state().pressNote("note", NOTE);
+    reads.shift()?.([NOTE, TIDES]);
+    await settle();
+    expect(stage()).toEqual(["tides"]);
+    expect(state().cardActionErrors).toEqual({
+      tides: "The connection dropped, so your change to this card was not made.",
+    });
+  });
+
   it("an accepted move no list ever follows goes back after 15 seconds", async () => {
     vi.useFakeTimers();
     const home = farHome();
@@ -240,6 +282,9 @@ describe("a card moved before the home answers", () => {
  * aside, the next message arriving, and the link dropping and coming back.
  * A crowded link sends only the newest list still waiting (docs/connection.md,
  * "Pacing and liveness"), so an answer can come before the list that shows it.
+ * A Got it cut off by a drop is either lost at once, or asked about at the
+ * return (docs/connection.md, "A message whose answer was lost"): the window
+ * then hears its answer, or that it is lost, only after the return.
  */
 describe("every order of presses, answers, lists and drops", () => {
   const EVENTS = 6;
@@ -248,7 +293,14 @@ describe("every order of presses, answers, lists and drops", () => {
   type Press = { to: Place; offer: string; waits: boolean; changed: boolean; lost: boolean };
   type Ask = { press?: Press; done: (value: unknown) => void; fail: (error: Error) => void };
   /** What the home sent: its list, with the presses it had taken by then, or an answer. */
-  type Message = { list?: Card[]; taken: readonly Press[]; answers?: Ask; refused?: boolean };
+  type Message = {
+    list?: Card[];
+    taken: readonly Press[];
+    answers?: Ask;
+    refused?: boolean;
+    /** The home cannot say what became of the press. */
+    missed?: boolean;
+  };
 
   const findNote = (cards: readonly Card[]) => cards.find((entry) => entry.id === "note");
   const placeIn = (cards: readonly Card[]): Place => {
@@ -264,6 +316,8 @@ describe("every order of presses, answers, lists and drops", () => {
     let down = false;
     let asked: Ask[] = [];
     let sent: Message[] = [];
+    /** What the home answers at the return about the Got its a drop cut off. */
+    let unsure: Message[] = [];
     const presses: Press[] = [];
     const taken: Press[] = [];
     const trail: string[] = [];
@@ -305,7 +359,12 @@ describe("every order of presses, answers, lists and drops", () => {
       });
       act(drawn);
     };
-    const arrive = ({ list, taken: shown, answers, refused }: Message) => {
+    const missing = (answers: Ask | undefined): Message => ({
+      taken: [],
+      ...(answers ? { answers } : {}),
+      missed: true,
+    });
+    const arrive = ({ list, taken: shown, answers, refused, missed }: Message) => {
       if (list) {
         listed = list;
         const offer = findNote(list)?.offerId;
@@ -322,7 +381,9 @@ describe("every order of presses, answers, lists and drops", () => {
         }
       }
       if (refused && answers?.press) answers.press.waits = false;
-      if (refused) answers?.fail(new Error("Not now."));
+      if (missed && answers?.press) answers.press.lost = true;
+      if (missed) answers?.fail(new Error(ANSWER_LOST));
+      else if (refused) answers?.fail(new Error("Not now."));
       else if (answers) answers.done(list ?? { ok: true });
       else if (list) state().applyCards(list);
     };
@@ -331,16 +392,34 @@ describe("every order of presses, answers, lists and drops", () => {
       const place = placeIn(state().cards);
       const next = asked[0];
       const events: [name: string, happens: () => void][] = [];
-      if (down)
-        events.push([
-          "the link returns",
-          () => {
-            down = false;
-            link += 1;
-            state().applyThisMac(viewing(link));
-          },
-        ]);
-      else {
+      const comesBack = () => {
+        down = false;
+        link += 1;
+        sent.push(...unsure);
+        unsure = [];
+        state().applyThisMac(viewing(link));
+      };
+      const drops = (asksLater: boolean) => () => {
+        down = true;
+        // Requests and answers on the way are gone; the return replays the lists.
+        const cut = [...sent.filter((message) => message.answers), ...asked.map(missing)];
+        sent = sent.filter((message) => !message.answers);
+        asked = [];
+        const later = cut.filter(({ answers }) => asksLater && answers?.press?.to === "closed");
+        unsure = later;
+        for (const message of cut) if (!later.includes(message)) arrive(missing(message.answers));
+      };
+      if (down) {
+        events.push(["the link returns", comesBack]);
+        if (unsure.some((message) => !message.missed))
+          events.push([
+            "the link returns to a home that started again",
+            () => {
+              unsure = unsure.map((message) => missing(message.answers));
+              comesBack();
+            },
+          ]);
+      } else {
         if (place === "stage")
           events.push(
             ["put aside", press("aside", (drawn) => state().closeCard("note", drawn))],
@@ -372,19 +451,10 @@ describe("every order of presses, answers, lists and drops", () => {
             },
           ]);
         if (sent.length > 0) events.push(["it arrives", () => arrive(sent.shift() as Message)]);
-        if (asked.length > 0 || sent.some((message) => message.answers))
-          events.push([
-            "the link drops",
-            () => {
-              down = true;
-              // Requests and answers on the way are gone; the return replays the lists.
-              const cut = [...sent.flatMap(({ answers }) => answers ?? []), ...asked];
-              sent = sent.filter((message) => !message.answers);
-              asked = [];
-              for (const { press: cutOff } of cut) if (cutOff) cutOff.lost = true;
-              for (const { fail } of cut) fail(new Error(ANSWER_LOST));
-            },
-          ]);
+        const cutOff = [...asked, ...sent.flatMap(({ answers }) => answers ?? [])];
+        if (cutOff.length > 0) events.push(["the link drops", drops(false)]);
+        if (cutOff.some(({ press: cut }) => cut?.to === "closed"))
+          events.push(["the link drops, to ask about its Got it", drops(true)]);
       }
       if (owned.length > 0)
         events.push(

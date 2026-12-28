@@ -851,6 +851,7 @@ Each move settles as the shared intent table says (`src/shared/intents.ts`, "How
   A card put back aside keeps its reason until it is next brought back, which shows it.
 - A move whose answer the connection lost stays drawn (`ANSWER_LOST`, `src/shared/connection.ts`).
   The window reads the cards once the link is back, which keeps the move or puts the card back and says the connection dropped.
+  The answer to a Got it is asked for again first (`docs/connection.md`, "A message whose answer was lost"), so its loss can come after the return, and the window reads the cards then.
 - Once the first mate's computer took a move, the next list ends it whatever it shows, since a list sent after the answer already counts the move.
   With no list within 15 seconds the move is let go quietly.
 
