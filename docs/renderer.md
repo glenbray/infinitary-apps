@@ -237,7 +237,6 @@ Chromium gives that frame no drawing frames until it is scrolled into view, beyo
 A record whose frame never reports, and is not out of sight, appears as it is when the hold ends.
 A prepared page with a script that drew held is ready only once the card is shown, its scripts ran and it reported its drawing again.
 Readiness and the shell's natural height read laid-out sizes, so a card still scaling into place (the arrival, a card coming forward) counts at its own width and height.
-A card that mounts after its entry, as a window's first task record does while its code loads, is watched as a new entry is, so what it grows by later reaches the shell too (`lateParts`).
 While the shell holds a body that scrolls, its natural height starts from the shown entry's scroll height where that is taller than the shell: a maximized card's floor holds its surface taller than the shell, and a shell measured from its own height would stay short, so the stage would centre it and push the surface past the window's foot (INF-6510).
 A ready entry appears by one move, and the next successor is prepared once the leaving drawing has retired and the incoming reveal and the height easing have both finished.
 The stage lends the ready entry's id to card window commands at incoming completion, including the CSS entrance on an empty stage or fade of an unprepared replacement.
