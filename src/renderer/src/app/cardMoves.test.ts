@@ -272,9 +272,9 @@ describe("a card moved before the home answers", () => {
  * The rule every order of events must keep: a card stays drawn where the
  * captain last put it until the home shows what became of the press, refuses
  * it, changes the card, or is read again after a dropped link; and once no
- * press waits, the window draws exactly the home's list. A bring back names
- * no version of the card, so after a change the window may draw it either way
- * until the home takes it.
+ * press waits, or the link is up with nothing on its way, the window draws
+ * exactly the home's list. A bring back names no version of the card, so after
+ * a change the window may draw it either way until the home takes it.
  *
  * Every order of `EVENTS` events is run on the real store over a link that
  * keeps each side's order: the captain's presses, the home taking or refusing
@@ -473,7 +473,10 @@ describe("every order of presses, answers, lists and drops", () => {
       await settle();
       const order = trail.join(", ");
       const last = presses.at(-1);
-      if (!presses.some((entry) => entry.waits))
+      // Nothing is left to tell the window more, so a press that still waits would wait for ever.
+      if (!down && asked.length + sent.length + unsure.length === 0)
+        expect(state().cards, `as the home holds it, nothing on its way: ${order}`).toEqual(owned);
+      else if (!presses.some((entry) => entry.waits))
         expect(state().cards, `as the home lists it: ${order}`).toEqual(listed);
       else if (last?.waits && !(last.changed && placeIn(state().cards) === placeIn(listed)))
         expect(placeIn(state().cards), `where it was put: ${order}`).toBe(last.to);
