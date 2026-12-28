@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
@@ -7,7 +8,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { slowLink } from "../helpers/slowLink";
 import { type LaunchedApp, launchApp } from "./launch";
 import { expandDock, expectRecordBody, nowRow, openGroup, pressRow, recordCard } from "./rails";
-import { shownEntry } from "./stack";
+import { shownCard, shownEntry } from "./stack";
 
 /**
  * Issue #2441, "Window clicks wait for the home, so the app feels slow when it
@@ -18,6 +19,7 @@ import { shownEntry } from "./stack";
  */
 
 const TITLE = "Repaint the harbour office door";
+const NOTE = "Soundings filed for the outer channel";
 const FAST = 64 * 1024 * 1024;
 /** A record that was ready leaves these in this order (docs/renderer.md, "Timing marks"). */
 const STAGE_MARKS = ["stage:drawn", "stage:visible"];
@@ -31,6 +33,18 @@ function seedHome() {
     goal: "Sand the old paint off the door and its frame, prime both, and give them two coats of the blue the harbour's boats wear, one dry day apart, before the spring tide brings the first visitors.",
     status: "queued",
     startPolicy: "on-request",
+  });
+  // Another card is in front, so the record opens at that card's height and grows from it.
+  new CardStore(db).upsert({
+    id: "note",
+    title: NOTE,
+    author: "firstmate",
+    meta: "First mate",
+    status: "ready",
+    priority: 50,
+    createdAt: Date.now(),
+    body: "<p>The tide turns at noon, so the boat waits off the outer mark until then.</p>",
+    actions: [],
   });
   db.close();
   return { dir, key };
@@ -68,6 +82,7 @@ test("a window far from its home opens a task's record at the press, and fills i
     await expandDock(page, "now");
     await openGroup(page, "backlog");
     await nowRow(page, key).waitFor();
+    await expect(shownCard(page, NOTE)).toBeVisible();
 
     slowed.slowTo(0);
     await page.evaluate((marks) => {
