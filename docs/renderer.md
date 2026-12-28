@@ -228,6 +228,8 @@ The stylesheet narrows a lone card at once when a panel docks or the window shri
 Its drawing counts once the stage's layout names the same document and the shown entry is laid out as wide as when the body drew.
 A task record is ready once its own record has loaded and its body frame has drawn once, or it could not be read (`RecordCard`, INF-510).
 Opened on an empty stage it stays unseen until then (`selectSlots`' `waits`), so it appears once at the height it keeps.
+In a window that controls another computer the record's details are a round trip away, so a record whose details the window does not hold yet is ready at the press instead (`ahead`).
+It shows the key, title and status the Tasks list has (`taskInHand`) over a skeleton (`RecordSkeleton`), and its card grows as the details and then the body arrive.
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.
 When Info's facts push the body frame below the card's scroller, the record is ready once those facts are drawn (`useBodyOutOfSight`, INF-8653).
@@ -235,6 +237,7 @@ Chromium gives that frame no drawing frames until it is scrolled into view, beyo
 A record whose frame never reports, and is not out of sight, appears as it is when the hold ends.
 A prepared page with a script that drew held is ready only once the card is shown, its scripts ran and it reported its drawing again.
 Readiness and the shell's natural height read laid-out sizes, so a card still scaling into place (the arrival, a card coming forward) counts at its own width and height.
+A card that mounts after its entry, as a window's first task record does while its code loads, is watched as a new entry is, so what it grows by later reaches the shell too (`lateParts`).
 While the shell holds a body that scrolls, its natural height starts from the shown entry's scroll height where that is taller than the shell: a maximized card's floor holds its surface taller than the shell, and a shell measured from its own height would stay short, so the stage would centre it and push the surface past the window's foot (INF-6510).
 A ready entry appears by one move, and the next successor is prepared once the leaving drawing has retired and the incoming reveal and the height easing have both finished.
 The stage lends the ready entry's id to card window commands at incoming completion, including the CSS entrance on an empty stage or fade of an unprepared replacement.

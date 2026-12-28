@@ -8,7 +8,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { slowLink } from "../helpers/slowLink";
 import { type LaunchedApp, launchApp } from "./launch";
 import { expandDock, expectRecordBody, nowRow, openGroup, pressRow, recordCard } from "./rails";
-import { cardLeave, noteDone, pagerAt, showCard, shownCard } from "./stack";
+import { cardLeave, noteDone, pagerAt, showCard, shownCard, shownEntry } from "./stack";
 
 /**
  * Issue #2441, "Window clicks wait for the home, so the app feels slow when it
@@ -21,7 +21,10 @@ import { cardLeave, noteDone, pagerAt, showCard, shownCard } from "./stack";
 const DECISION = "Pick the berth for the survey boat";
 const NOTE = "Soundings filed for the outer channel";
 const LAST = "Name the new harbour light";
+const PLAIN = "Repaint the harbour office door";
 const FAST = 64 * 1024 * 1024;
+/** A record that was ready leaves these in this order (docs/renderer.md, "Timing marks"). */
+const STAGE_MARKS = ["stage:drawn", "stage:visible"];
 
 function seedHome() {
   const dir = scratchDir("infinitary-far-home-");
@@ -30,7 +33,8 @@ function seedHome() {
   const { key } = seedTask(tasks, { id: "berth", title: "Berth the survey boat", status: "idle" });
   const { key: plainKey } = seedTask(tasks, {
     id: "door",
-    title: "Repaint the harbour office door",
+    title: PLAIN,
+    goal: "Sand the old paint off the door and its frame, prime both, and give them two coats of the blue the harbour's boats wear, one dry day apart, before the spring tide brings the first visitors.",
     status: "queued",
     startPolicy: "on-request",
   });
@@ -140,14 +144,33 @@ test("a window far from its home moves a card at the press, and keeps it where t
       await expect(pagerAt(page, 2, 2)).toBeVisible();
     });
 
-    await test.step("a task with no card lights its row and takes the stage at the press, and fills in once the home answers", async () => {
+    await test.step("a task with no card opens its record at the press, and its details fill in once the home answers", async () => {
       await openGroup(page, "backlog");
       slowed.slowTo(0);
+      await page.evaluate((marks) => {
+        for (const mark of marks) performance.clearMarks(mark);
+      }, STAGE_MARKS);
       await pressRow(page, plainKey);
       await expect(nowRow(page, plainKey)).toHaveAttribute("data-now-selected", "");
-      await expect(recordCard(page)).toHaveAttribute("data-task-record", "door");
+      await expect(shownEntry(page)).toHaveCSS("opacity", "1");
+      expect(
+        await page.evaluate(
+          (marks) =>
+            performance.getEntriesByType("mark").find(({ name }) => marks.includes(name))?.name,
+          STAGE_MARKS,
+        ),
+        "the record is ready, not shown by the end of the stage's wait for it",
+      ).toBe("stage:drawn");
+      await expect(recordCard(page).locator("[data-record-title]")).toHaveText(PLAIN);
+      await expect(recordCard(page).locator("[data-record-skeleton]")).toBeVisible();
       slowed.slowTo(FAST);
       await expectRecordBody(page);
+      await expect(recordCard(page).locator("[data-record-skeleton]")).toHaveCount(0);
+      // The card grew with its details: nothing of them is left past its edge.
+      const body = recordCard(page).locator("[data-card-body]");
+      await expect
+        .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+        .toBeLessThanOrEqual(1);
     });
   } finally {
     for (const app of opened.reverse()) await app.close();

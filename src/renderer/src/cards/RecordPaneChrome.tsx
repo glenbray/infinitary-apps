@@ -109,7 +109,7 @@ export function RecordPaneChrome({
   taskKey: string | null;
   /** The key drawn as its record's own key (`RecordTaskKey`), in place of `taskKey`'s words. */
   keyLink?: React.ReactNode;
-  title: string;
+  title: React.ReactNode;
   /**
    * The record's Pin or Unpin (INF-3127): a pin icon beside the card's
    * corner, filled while the task is pinned to the top of Tasks.

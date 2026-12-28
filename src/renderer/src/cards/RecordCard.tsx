@@ -28,6 +28,7 @@ import { ResponseCard } from "../design/cards/ResponseCard";
 import { RecordCell, TaskFactRows, TaskFactStrip, useMinute } from "../design/core/TaskFacts";
 import { TaskResourceUse } from "../design/core/TaskResourceUse";
 import { MacPrompt } from "../devices/MacPrompt";
+import { isView } from "../devices/viewWords";
 import { recordTemplate } from "../plugins/builtin";
 import { BUILTIN_PLUGIN_ID } from "../plugins/builtin/manifest";
 import { FrameMount } from "../plugins/frames/FrameMount";
@@ -39,7 +40,7 @@ import {
   openKnowledgeEntry,
   useKnowledgeHere,
 } from "../plugins/point/openKnowledge";
-import { appReadExecutor } from "../plugins/reads/appExecutor";
+import { appReadExecutor, taskInHand } from "../plugins/reads/appExecutor";
 import { CardRefusedLink } from "./CardRefusedLink";
 import { closeCardFindFrom } from "./cardFind";
 import { recordOpenSections, recordReadingPlaceId, useCardReadingPlace } from "./cardReadingPlace";
@@ -49,6 +50,7 @@ import { RecordCost } from "./RecordCost";
 import { RecordAttention, RecordDelivered, RecordGoal, RecordRelations } from "./RecordHead";
 import { RecordModelValue, RecordTierValue } from "./RecordModelMenu";
 import { RecordPaneChrome, RecordPaneFooter } from "./RecordPaneChrome";
+import { RecordSkeleton } from "./RecordSkeleton";
 import { RecordTags } from "./RecordTags";
 import { recordPillToneOf } from "./recordFooter";
 import { useStageRole } from "./SurfaceReveal";
@@ -250,6 +252,8 @@ export function RecordCard({
   const [failures, setFailures] = useState(0);
   const [bodyFailed, setBodyFailed] = useState(false);
   const [frameDrawn, setFrameDrawn] = useState(false);
+  /** The record shows before its details, which another computer has yet to send. */
+  const [ahead, setAhead] = useState(false);
   const modelName = useModelNames();
   const knowledge = useKnowledgeHere();
   const template = useMemo(() => recordTemplate(taskId, knowledge), [taskId, knowledge]);
@@ -259,17 +263,34 @@ export function RecordCard({
     setFailures(0);
     setBodyFailed(false);
     setFrameDrawn(false);
-    return appReadExecutor().subscribe(
+    setAhead(false);
+    let answered = false;
+    const stop = appReadExecutor().subscribe(
       "tasks.detail",
       { id: taskId },
       {
         onValue: (value) => {
+          answered = true;
           setDetail(value as TaskDetail);
           setFailures(0);
         },
-        onError: () => setFailures((n) => n + 1),
+        onError: () => {
+          answered = true;
+          setFailures((n) => n + 1);
+        },
       },
     );
+    // Details the window already holds are handed over in a microtask, before
+    // this timer, so a record read ahead never flashes its skeleton.
+    const timer = isView(useShellStore.getState().thisMac)
+      ? setTimeout(() => {
+          if (!answered) setAhead(true);
+        })
+      : undefined;
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [taskId]);
 
   useEffect(() => {
@@ -289,6 +310,9 @@ export function RecordCard({
   // frame arrived (INF-510). The frame draws while the card is unseen; a
   // frame that never reports ends on the stage's hold limit, and the card
   // then appears as it is (FI3-948).
+  // In a window that controls another computer the facts are a round trip
+  // away, so the record is ready at the press instead: its key, title and
+  // status from the window's own list, over a skeleton its details replace.
   // Info's facts can push the frame below the card's scroller, where
   // Chromium gives it no drawing frames until it is scrolled into view, so
   // it would report only after the hold (INF-8653). The facts then already
@@ -305,7 +329,9 @@ export function RecordCard({
   // to read it again: the frame's own read fails beside it and says the same,
   // so the frame stays mounted, unseen, until the record is read.
   const unread = detail === null && failures > 0;
+  const awaited = detail === null && !unread;
   const loaded =
+    ahead ||
     (detail !== null && (frameDrawn || ownDrawn || (factsDrawn && bodyBelow))) ||
     failures > 0 ||
     bodyFailed;
@@ -424,18 +450,20 @@ export function RecordCard({
     const timer = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [shown?.startAttempt?.phase, shown?.activity, shown?.answerNoteId]);
-  const start = useMemo(() => (shown ? recordStartOf(shown, clock) : null), [shown, clock]);
+  const inHand = useMemo(() => taskInHand(taskId), [taskId]);
+  const known = shown ?? (unread ? null : (inHand ?? null));
+  const start = useMemo(() => (known ? recordStartOf(known, clock) : null), [known, clock]);
   // The crew summary's projection of the same read, so both say the same.
   const facts = useMemo(() => {
-    if (!shown) return null;
-    const read = taskFactsOf(shown, modelName);
+    if (!known) return null;
+    const read = taskFactsOf(known, modelName);
     const base = {
       ...read,
-      status: taskWaitStatus(shown, read.status, Math.max(clock, minute)),
+      status: taskWaitStatus(known, read.status, Math.max(clock, minute)),
     };
-    const reason = start?.reason ?? (partsSentenceSpeaks(shown) ? "" : base.status.reason);
+    const reason = start?.reason ?? (shown && partsSentenceSpeaks(shown) ? "" : base.status.reason);
     return reason === base.status.reason ? base : { ...base, status: { ...base.status, reason } };
-  }, [shown, start, modelName, clock, minute]);
+  }, [known, shown, start, modelName, clock, minute]);
   const [refusedState, setRefusedState] = useState<{ taskId: string; href: string } | null>(null);
   const refusedLink = refusedState?.taskId === taskId ? refusedState.href : null;
   const openLink = (href: string) => {
@@ -497,11 +525,11 @@ export function RecordCard({
         <RecordPaneChrome
           reading={facts?.status ?? null}
           startInFlight={start?.inFlight ?? false}
-          pillTone={shown ? recordPillToneOf(shown) : "neutral"}
+          pillTone={known ? recordPillToneOf(known) : "neutral"}
           failures={failures}
-          taskKey={shown?.key ?? null}
-          keyLink={shown?.key ? <RecordTaskKey task={shown} /> : undefined}
-          title={facts?.title ?? ""}
+          taskKey={known?.key ?? null}
+          keyLink={known?.key ? <RecordTaskKey task={known} /> : undefined}
+          title={facts?.title ?? (awaited && <RecordSkeleton widths={["45%"]} />)}
           pin={
             shown?.key
               ? {
@@ -574,7 +602,8 @@ export function RecordCard({
         )
       }
     >
-      <div data-record-card={taskId}>
+      <div data-record-card={taskId} aria-busy={awaited || undefined}>
+        {awaited && <RecordSkeleton widths={["38%", "92%", "78%", "54%"]} />}
         {/* Info (INF-2261), shaped like the hover preview: the attention
             sentence, the relations and the goal with the captain's words
             folded under it, the project, Now, Progress and the browser, then

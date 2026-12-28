@@ -856,10 +856,10 @@ Each move settles as the shared intent table says (`src/shared/intents.ts`, "How
 
 Nothing is queued or sent again.
 A row under Waiting on you whose cards are put aside shows the newest one at the press too (`openTask`).
-A row whose task has no card lights and selects its record at the press.
+A row whose task has no card lights and opens its record at the press.
+The record shows the key, title and status from the Tasks list over a skeleton until its details arrive (`docs/renderer.md`, "Replacement presentation and the prepared successor").
+Resting the pointer on the row reads the details ahead of the click, and the record then opens whole, with no skeleton.
 Two such rows still wait, since the first mate's computer has to put their card up first: a question put off with Not now, and a plan card away for its critique.
-The stage keeps the card before it drawn until the record's facts have been read, or its hold ends (`docs/renderer.md`, "Replacement presentation and the prepared successor").
-Resting the pointer on the row reads those facts ahead of the click.
 A call's voice waits up to two seconds for the first mate's computer to take a move before it says it (`docs/live-voice.md`, "Moving through the cards").
 
 ### When the first mate moves
@@ -1104,7 +1104,8 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
   In each, a card stays where it was last put until the first mate's computer shows otherwise.
 - `tests/e2e/far-home.spec.ts`: over a link that stops carrying the other computer's answers, a card is put aside, brought back from its task's row and read by Got it.
   Each moves at the press, and stays there once the link carries the answers again or was dropped with one.
-  A row whose task has no card selects its record with the answers still stopped.
+  A row whose task has no card opens its record with the answers still stopped, over a skeleton its details replace once they are carried.
+- `tests/browser/record-read-again.test.tsx`: a record opened before its details arrive shows what the Tasks list says of the task, and one whose details the window holds waits for its body, unseen.
 - `tests/e2e/view-home-moved.spec.ts`: the other Mac starts again at another address, which no address the window keeps names; the window refuses another computer announcing Infinitary with a key of its own, comes back by the other Mac's announcement, keeps its new address, and that Mac pairs nothing new.
 - `tests/e2e/view.spec.ts`, "a Mac joined at its first launch also runs that Mac's work": the home standing in another Mac for each app, a link pasted at first launch joins a Mac that controls and, its work started, is in reach to run work; a Mac a command added opens Infinitary there and controls with no first launch and no new link, and its Leave says it stops its work too.
 - `src/core/devices/firstMates.test.ts`: the list saved whole, `home.json` kept for an older version and none on a computer with its own first mate, an older version's join and leave followed, and the fallback after losing the shown one; its bounded check runs every sequence of up to four steps, each cut short at every write or delete, and holds that a cut-short save leaves the list as before or after, that leaving one never changes another's grant, that work runs for at most one, and that the shown one is always kept.

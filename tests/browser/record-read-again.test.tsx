@@ -7,11 +7,13 @@ import { seededHome, subscribed } from "./freshHome";
 import { openSize, openWindow } from "./window";
 
 /**
- * A task's record whose read the link to the first mate's computer refused
+ * A task's record in a window whose first mate works on another computer.
+ * One whose read the link refused
  * (issue #1487: its header read Loading for good, and a board push or
  * opening it again was the only way on). The header says the record could
  * not be read, with Try again, and the record comes by itself once the link
- * is back.
+ * is back. One whose details are on their way is open already (issue #2441,
+ * "opening tasks in the side panel, should not wait for a round trip").
  */
 
 const controlling = (contact: "in-reach" | "lost", linkBack?: number): ThisMac => ({
@@ -37,6 +39,8 @@ let bridge: FakeBridge;
 /** Whether the link carries a record's read now, and how many it was asked. */
 let carries = true;
 let asked = 0;
+/** Settles when the link brings the record reads it is carrying. */
+let brought = Promise.resolve();
 /** The tasks whose records the window asked for. */
 const recordsAsked = new Set<unknown>();
 /** The key the home gave a task. */
@@ -52,7 +56,7 @@ beforeAll(async () => {
   bridge.answer("inf:tasks:detail", (...request) => {
     asked += 1;
     recordsAsked.add(request[0]);
-    if (carries) return detailOf(...request);
+    if (carries) return brought.then(() => detailOf(...request));
     return Promise.reject(new Error("The connection to the other Mac went mid-request."));
   });
   await openSize();
@@ -114,4 +118,66 @@ test("a part's page names its parent without reading the parent's record", async
   await expect.poll(() => inRecord("fact=parent")?.textContent).toBe(await keyOf("survey-coast"));
   expect(recordsAsked).toContain("mark-shoals");
   expect(recordsAsked).not.toContain("survey-coast");
+});
+
+/** What the stage shows of the record under test: nothing until it is in sight. */
+const drawn = () => {
+  const entry = document.querySelector<HTMLElement>('[data-stage-entry="shown"]');
+  const record = entry?.querySelector(`[data-task-record="${opened}"]`);
+  if (!entry || !record || getComputedStyle(entry).opacity === "0") return "nothing";
+  return record.querySelector("[data-record-skeleton]") ? "a skeleton" : "its details";
+};
+
+/**
+ * Which came first since the marks were cleared: a record that was ready is
+ * `stage:drawn` and then `stage:visible`, and one the stage only stopped
+ * waiting for is visible undrawn (docs/renderer.md, "Timing marks").
+ */
+const FIRST = ["stage:drawn", "stage:visible"];
+const cameFirst = () =>
+  performance.getEntriesByType("mark").find(({ name }) => FIRST.includes(name))?.name;
+const openAnew = async () => {
+  for (const name of FIRST) performance.clearMarks(name);
+  const { useShellStore } = await import("../../src/renderer/src/app/store");
+  useShellStore.getState().openRecord(opened);
+};
+
+test("a record opens before its details arrive, with what the Tasks list says of the task", async () => {
+  carries = true;
+  let bring = () => {};
+  brought = new Promise((resolve) => {
+    bring = resolve;
+  });
+  opened = "survey-coast";
+  await openAnew();
+  await expect.poll(drawn).toBe("a skeleton");
+  expect(cameFirst()).toBe("stage:drawn");
+  expect(words("title")).toBe("Survey the coast");
+  expect(words("key")).toBe(await keyOf(opened));
+  expect(words("status")).toBe("Starting");
+
+  bring();
+  await expect.poll(() => words("goal")).toContain("Chart the coast from the cape.");
+  expect(drawn()).toBe("its details");
+});
+
+// Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws
+// under this bridge, so a record that waits for it is shown undrawn as the stage's hold ends.
+test("a record whose details the window already holds waits for its body, unseen", async () => {
+  carries = true;
+  brought = Promise.resolve();
+  opened = "chart-harbour";
+  const { appReadExecutor } = await import("../../src/renderer/src/plugins/reads/appExecutor");
+  // A pointer resting on the task's row reads its record this way.
+  await new Promise<void>((resolve) => {
+    appReadExecutor().subscribe(
+      "tasks.detail",
+      { id: opened },
+      { onValue: () => resolve(), onError: () => {} },
+    );
+  });
+  const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
+  await openAnew();
+  await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
+  expect(cameFirst()).toBe("stage:visible");
 });

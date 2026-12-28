@@ -3,7 +3,10 @@ Its top row is the status pill, the reason beside it, and the task key, then the
 The pill uses the shared eight-state task mark and word (`components/now/NowPanel`, Shared task status).
 The whole pill tints for Waiting on you (`accent`) or Interrupted/failed Dropped (`danger`); its mark never changes because of tint.
 The key gives way (ellipsis).
-While the record is first read the pill reads Loading alone.
+While its details arrive, the pill, the key and the title already say what the Tasks list says of the task, and the body is a skeleton of four bars.
+Each bar is 0.7em high in `--line-2` with `--radius-s`, on one line of the text it waits for, `--space-2` apart, and holds still however long the wait.
+A task the window's list does not hold reads Loading in the pill, with one bar for its title.
+A window that controls another computer shows this from the press; on the first mate's own computer the record appears once, whole, so it shows only when the details take longer than the stage waits.
 When that read fails, the pill reads Not loaded, untinted, since the failure is the read's and not the task's; beside it "This record could not be read." and `Try again` (secondary, small, a Tab stop), which is pending while it reads, and nothing is drawn below.
 The record also comes by itself once the link to the first mate's computer is back.
 A record already shown keeps its facts when a later read of it fails.
