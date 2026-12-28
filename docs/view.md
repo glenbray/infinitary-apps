@@ -860,7 +860,7 @@ A row under Waiting on you whose cards are put aside shows the newest one at the
 A row whose task has no card lights and opens its record at the press.
 The record shows the key, title and status from the Tasks list over a skeleton until its details arrive (`docs/renderer.md`, "Replacement presentation and the prepared successor").
 Resting the pointer on the row reads the details ahead of the click, and the record then opens whole, with no skeleton.
-Two such rows still wait, since the first mate's computer has to put their card up first: a question put off with Not now, and a plan card away for its critique.
+Two such rows still wait, since the first mate's computer has to put their card up first: a question put off with Not now, and a card away for its critique or advice.
 A call's voice waits up to two seconds for the first mate's computer to take a move before it says it (`docs/live-voice.md`, "Moving through the cards").
 
 ### When the first mate moves
