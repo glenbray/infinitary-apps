@@ -96,6 +96,7 @@ test("a refused record is read again by Try again, from the keyboard, as often a
   await pressFromKeyboard();
   await expect.poll(() => words("unread")).toBeUndefined();
   expect(words("title")).toBe("Chart the harbour");
+  expect(words("goal")).toContain("Chart it before the spring tide.");
   expect(tryAgain()).toBeNull();
 });
 
@@ -107,6 +108,7 @@ test("a refused record is read by itself once the link is back, with nothing els
   bridge.push("inf:devices:this-mac", controlling("in-reach", 1));
   await expect.poll(() => words("unread")).toBeUndefined();
   expect(words("title")).toBe("Sound the channel");
+  expect(words("goal")).toContain("Note the depth at each buoy.");
 });
 
 // Intent: INF-17245, an open page stops having whole records built that it does not show: a part's
@@ -137,11 +139,24 @@ const drawn = () => {
 const FIRST = ["stage:drawn", "stage:visible"];
 const cameFirst = () =>
   performance.getEntriesByType("mark").find(({ name }) => FIRST.includes(name))?.name;
-const openAnew = async () => {
+const openAnew = async (view?: "activity") => {
   for (const name of FIRST) performance.clearMarks(name);
   const { useShellStore } = await import("../../src/renderer/src/app/store");
-  useShellStore.getState().openRecord(opened);
+  useShellStore.getState().openRecord(opened, undefined, view);
 };
+
+/** Settles once the window holds the details of the record under test, and has had two frames to draw them. */
+async function detailsHere(): Promise<void> {
+  const { appReadExecutor } = await import("../../src/renderer/src/plugins/reads/appExecutor");
+  await new Promise<void>((resolve) => {
+    appReadExecutor().subscribe(
+      "tasks.detail",
+      { id: opened },
+      { onValue: () => resolve(), onError: () => {} },
+    );
+  });
+  for (const _ of [1, 2]) await new Promise((frame) => requestAnimationFrame(frame));
+}
 
 test("a record opens before its details arrive, with what the Tasks list says of the task", async () => {
   carries = true;
@@ -183,21 +198,54 @@ test("a record whose link goes while its details are on their way says so, and k
   expect(words("key")).toBe(await keyOf(opened));
 });
 
+// Intent: #3286's review, "nothing may move away under a press": the status and the failed read's
+// line stand before the key, and both change as the record is read.
+test("a press held on a record's key keeps it under the pointer while the record is read again", async () => {
+  await openRefused("mend-nets");
+  const key = inRecord("key")?.querySelector<HTMLElement>("[data-task-key]");
+  if (!key) throw new Error("the record does not show its key");
+  const place = () => key.getBoundingClientRect().toJSON();
+  const pressed = place();
+  key.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+
+  carries = true;
+  brought = Promise.resolve();
+  bridge.push("inf:devices:this-mac", controlling("in-reach", 2));
+  await detailsHere();
+  expect(place()).toEqual(pressed);
+
+  key.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  await expect.poll(() => words("goal")).toContain("Mend each net by the first herring.");
+  expect(words("unread")).toBeUndefined();
+  expect(place()).not.toEqual(pressed);
+});
+
+// Intent: #3286's review, "on Cards and Activity the frame is the whole body, so keep the bars until it
+// has drawn", and a skeleton is never for good. The frame never draws under this bridge.
+test("a record opened on Activity keeps its skeleton for its body, and no longer than the stage waits", async () => {
+  carries = true;
+  let bring = () => {};
+  brought = new Promise((resolve) => {
+    bring = resolve;
+  });
+  opened = "stow-sails";
+  await openAnew("activity");
+  await expect.poll(drawn).toBe("a skeleton");
+  bring();
+  await detailsHere();
+  expect(drawn()).toBe("a skeleton");
+  const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
+  await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
+});
+
 // Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws
 // under this bridge, so a record that waits for it is shown undrawn as the stage's hold ends.
 test("a record whose details the window already holds waits for its body, unseen", async () => {
   carries = true;
   brought = Promise.resolve();
   opened = "chart-harbour";
-  const { appReadExecutor } = await import("../../src/renderer/src/plugins/reads/appExecutor");
   // A pointer resting on the task's row reads its record this way.
-  await new Promise<void>((resolve) => {
-    appReadExecutor().subscribe(
-      "tasks.detail",
-      { id: opened },
-      { onValue: () => resolve(), onError: () => {} },
-    );
-  });
+  await detailsHere();
   const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
   await openAnew();
   await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");

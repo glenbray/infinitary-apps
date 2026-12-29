@@ -9,6 +9,8 @@ const TASKS = [
   { id: "sound-channel", title: "Sound the channel", goal: "Note the depth at each buoy." },
   { id: "survey-coast", title: "Survey the coast", goal: "Chart the coast from the cape." },
   { id: "light-beacon", title: "Light the beacon", goal: "Light it at dusk each day." },
+  { id: "mend-nets", title: "Mend the nets", goal: "Mend each net by the first herring." },
+  { id: "stow-sails", title: "Stow the sails", goal: "Dry each sail before it is stowed." },
   {
     id: "mark-shoals",
     title: "Mark the shoals",

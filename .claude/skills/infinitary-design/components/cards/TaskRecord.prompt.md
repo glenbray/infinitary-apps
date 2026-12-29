@@ -5,6 +5,8 @@ The whole pill tints for Waiting on you (`accent`) or Interrupted/failed Dropped
 The key gives way (ellipsis).
 While its details arrive, the pill, the key and the title already say what the Tasks list says of the task, and the body is a skeleton of four bars.
 Each bar is 0.7em high in `--line-2` with `--radius-s`, on one line of the text it waits for, `--space-2` apart, and holds still however long the wait.
+The card changes its height once, when the body takes the skeleton's place: on Info as the details arrive, with the closed More row's place kept for it, and on Cards, Activity or an open More once that has drawn too.
+While a press is held on the card, neither the skeleton nor a failed read's line gives way until the release.
 A task the window's list does not hold reads Loading in the pill, with one bar for its title.
 A window that controls another computer shows this from the press; on the first mate's own computer the record appears once, whole, so it shows only when the details take longer than the stage waits.
 When that read fails, the pill reads Not loaded, untinted, since the failure is the read's and not the task's; beside it "This record could not be read." and `Try again` (secondary, small, a Tab stop), which is pending while it reads; the key and the title stay where the window's list holds the task, and nothing else is drawn.

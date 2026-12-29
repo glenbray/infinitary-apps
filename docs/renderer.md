@@ -228,7 +228,10 @@ Its drawing counts once the stage's layout names the same document and the shown
 A task record is ready once its own record has loaded and its body frame has drawn once, or it could not be read (`RecordCard`, INF-510).
 Opened on an empty stage it stays unseen until then (`selectSlots`' `waits`), so it appears once at the height it keeps.
 In a window that controls another computer the record's details are a round trip away, so a record whose details the window does not hold yet is ready at the press instead (`ahead`).
-It shows the key, title and status the Tasks list has (`taskInHand`) over a skeleton (`RecordSkeleton`), and its card grows as the details and then the body arrive.
+It shows the key, title and status the Tasks list has (`taskInHand`) over a skeleton (`RecordSkeleton`), and its card changes its height once, when the details take the skeleton's place.
+On Info that is as soon as they arrive, with the place of the frame's closed More row kept, so the frame draws into a space already there.
+On Cards and Activity, and where More was left open, the frame is most of the body, so the skeleton stays until it has drawn, but no longer than the stage waits for a record (`HOLD_LIMIT_MS`).
+A press on the card keeps the skeleton, or the failed read's line, until its release (`useHeldUnderPress`): both stand before the key, which would slide from under the pointer.
 When the link goes first, the read fails, and the record keeps its key and title and says it could not be read, with Try again, in the skeleton's place.
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.

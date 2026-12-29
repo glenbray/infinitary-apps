@@ -21,10 +21,12 @@ import { drawsSecretBars, secretDrawn, secretState, showSecret } from "../app/pr
 import { PRIVATE_WORDS } from "../app/privateWords";
 import { focusPanelCard } from "../app/shellCommands";
 import type { RecordView } from "../app/stack";
+import { HOLD_LIMIT_MS } from "../app/stage/CardLayer";
 import { useShellStore } from "../app/store";
 import { useModelNames } from "../app/useModelNames";
 import { useProjectFact } from "../character/crew/useCrewBoard";
 import { ResponseCard } from "../design/cards/ResponseCard";
+import { useHeldUnderPress } from "../design/core/heldUnderPress";
 import { RecordCell, TaskFactRows, TaskFactStrip, useMinute } from "../design/core/TaskFacts";
 import { TaskResourceUse } from "../design/core/TaskResourceUse";
 import { MacPrompt } from "../devices/MacPrompt";
@@ -79,6 +81,8 @@ const MAX_BODY_HEIGHT = Number.POSITIVE_INFINITY;
 const MIN_BODY_HEIGHT = 1;
 /** How far a row's hover tint reaches past the card's left edge; record.html pads it back. */
 const RECORD_ROW_BLEED_PX = 6;
+/** The frame's closed More row (record.html): one line and its padding, up to the whole pixel the frame takes. */
+const MORE_ROW_HEIGHT = "round(up, calc(var(--text-sm) * var(--leading-body) + 8px), 1px)";
 /**
  * Every word the record's body may write, for the task keys in it
  * (FI3-1271): what the task waits on and holds up and its parent's key
@@ -254,6 +258,8 @@ export function RecordCard({
   const [frameDrawn, setFrameDrawn] = useState(false);
   /** The record shows before its details, which another computer has yet to send. */
   const [ahead, setAhead] = useState(false);
+  /** The body had its time to draw over the skeleton, and did not. */
+  const [bodyOverdue, setBodyOverdue] = useState(false);
   const modelName = useModelNames();
   const knowledge = useKnowledgeHere();
   const template = useMemo(() => recordTemplate(taskId, knowledge), [taskId, knowledge]);
@@ -264,6 +270,7 @@ export function RecordCard({
     setBodyFailed(false);
     setFrameDrawn(false);
     setAhead(false);
+    setBodyOverdue(false);
     let answered = false;
     const stop = appReadExecutor().subscribe(
       "tasks.detail",
@@ -325,19 +332,45 @@ export function RecordCard({
   // alone; the frame stays mounted, unseen.
   const ownView = view === "files" || view === "timeline";
   const ownDrawn = ownView && detail !== null;
-  // A record that could not be read says so once, in its header, with the way
-  // to read it again: the frame's own read fails beside it and says the same,
-  // so the frame stays mounted, unseen, until the record is read.
-  const unread = detail === null && failures > 0;
-  const awaited = detail === null && !unread;
-  const loaded =
-    ahead ||
-    (detail !== null && (frameDrawn || ownDrawn || (factsDrawn && bodyBelow))) ||
-    failures > 0 ||
-    bodyFailed;
+  const whole =
+    (detail !== null && (frameDrawn || ownDrawn || (factsDrawn && bodyBelow))) || bodyFailed;
+  const loaded = ahead || whole || failures > 0;
   useEffect(() => {
     if (loaded) onDrawn();
   }, [loaded, onDrawn]);
+  // A record already in sight over its skeleton changes its height once
+  // (#3286's review). Info keeps the place of the frame's closed More row, so
+  // its facts show at once; where the frame is more than that row, the
+  // skeleton stays until it has drawn, or has had the time the stage gives one.
+  const openAtBirth = useMemo(() => recordOpenSections.get(taskId) ?? [], [taskId]);
+  const placeKept = view === "info" && !openAtBirth.includes("details");
+  const awaitsBody = ahead && detail !== null && !whole && !placeKept;
+  useEffect(() => {
+    if (!awaitsBody) return;
+    const timer = setTimeout(() => setBodyOverdue(true), HOLD_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [awaitsBody]);
+  // The status and the failed read's line stand before the key, so a read
+  // that answers under a press would slide the key from under the pointer.
+  const answer = useMemo(
+    () => ({ taskId, detail: awaitsBody && !bodyOverdue ? null : detail, failures }),
+    [taskId, awaitsBody, bodyOverdue, detail, failures],
+  );
+  const cardRef = useMemo(
+    () => ({
+      get current() {
+        return recordBody.current?.closest<HTMLElement>("[data-response-card]") ?? null;
+      },
+    }),
+    [],
+  );
+  const held = useHeldUnderPress(answer, cardRef);
+  const read = held.taskId === taskId && held.detail === null ? held : answer;
+  // A record that could not be read says so once, in its header, with the way
+  // to read it again: the frame's own read fails beside it and says the same,
+  // so the frame stays mounted, unseen, until the record is read.
+  const unread = read.detail === null && read.failures > 0;
+  const awaited = read.detail === null && !unread;
 
   const detailRef = useRef(detail);
   detailRef.current = detail;
@@ -421,11 +454,12 @@ export function RecordCard({
       useShellStore.getState().closeTaskRecord(taskId);
   };
   const shown = useMemo(() => {
-    if (!detail || !optimisticStart || detail.startAttempt || detail.status === "active") {
-      return detail;
+    const drawn = read.detail;
+    if (!drawn || !optimisticStart || drawn.startAttempt || drawn.status === "active") {
+      return drawn;
     }
-    return { ...detail, startAttempt: { phase: "preparing" as const, since: Date.now() } };
-  }, [detail, optimisticStart]);
+    return { ...drawn, startAttempt: { phase: "preparing" as const, since: Date.now() } };
+  }, [read.detail, optimisticStart]);
   // Its project, with the repository beside it in a project of several (INF-4220).
   const projectFactWords = useProjectFact(shown?.projectId, shown?.repo?.name);
   const projectWords = shown?.repo ? projectFactWords : "";
@@ -481,9 +515,8 @@ export function RecordCard({
   };
 
   const bodyRef = useCardReadingPlace(recordReadingPlaceId(taskId));
-  // Read once per record: the frame takes its open rows at birth and reports
-  // changes back; the shown tab follows the record's stack entry.
-  const openAtBirth = useMemo(() => recordOpenSections.get(taskId) ?? [], [taskId]);
+  // The frame takes its open rows at birth and reports changes back; the
+  // shown tab follows the record's stack entry.
   const secrets = useRecordSecrets(taskId, detail, view === "activity");
   const frameState = useMemo(
     () => ({ openSections: openAtBirth, view, secrets }),
@@ -526,7 +559,7 @@ export function RecordCard({
           reading={(!unread && facts?.status) || null}
           startInFlight={!unread && (start?.inFlight ?? false)}
           pillTone={known && !unread ? recordPillToneOf(known) : "neutral"}
-          failures={failures}
+          failures={read.failures}
           taskKey={known?.key ?? null}
           keyLink={known?.key ? <RecordTaskKey task={known} /> : undefined}
           title={facts?.title ?? (awaited && <RecordSkeleton widths={["45%"]} />)}
@@ -705,15 +738,19 @@ export function RecordCard({
         <div
           ref={recordBody}
           data-record-body=""
-          // Unseen on Files and Timeline, and while the record is unread, the frame takes no
-          // focus, Tab stop or word cursor.
-          inert={bodyUnseen}
-          aria-hidden={bodyUnseen || undefined}
+          // Unseen on Files and Timeline, and while the record is unread or over its skeleton,
+          // the frame takes no focus, Tab stop or word cursor.
+          inert={bodyUnseen || awaited}
+          aria-hidden={bodyUnseen || awaited || undefined}
           style={{
             margin: `0 -${RECORD_ROW_BLEED_PX}px`,
             // On Files and Timeline the frame keeps its place in the record, unseen, so Info,
-            // Cards and Activity come back without drawing it again.
-            ...(bodyUnseen ? { height: 0, overflow: "hidden" } : {}),
+            // Cards and Activity come back without drawing it again. Under the skeleton a pixel
+            // of it stays in sight, without which Chromium gives it no frames to draw in.
+            ...(bodyUnseen || awaited
+              ? { height: bodyUnseen ? 0 : MIN_BODY_HEIGHT, overflow: "hidden" }
+              : {}),
+            ...(ahead && placeKept && shown ? { minHeight: MORE_ROW_HEIGHT } : {}),
           }}
         >
           <FrameMount
