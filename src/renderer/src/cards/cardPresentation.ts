@@ -123,8 +123,6 @@ function intrinsicInputs(shell: HTMLElement): Element[] {
  * no card that already took its height.
  */
 const GROWS_INSIDE = "[data-grows-inside]";
-/** On an entry whose body is still to be drawn: the card keeps the height it has until then. */
-const KEEPS_HEIGHT = "data-keeps-height";
 
 /** Inside an entry that is leaving or prepared: never the card the captain acts on. */
 function inRetiredEntry(shell: HTMLElement, element: Element): boolean {
@@ -230,7 +228,6 @@ export function useCardPresentation(
       const height = laidOutHeight(part);
       return sum + height - (settledAt.current.get(part) ?? height);
     }, 0);
-    const keeps = !changed && !unsafe && shown?.querySelector(`[${KEEPS_HEIGHT}]`) != null;
 
     const scrollers = Array.from(shown?.querySelectorAll<HTMLElement>("[data-card-body]") ?? []);
     const positions = scrollers.map((el) => el.scrollTop);
@@ -248,14 +245,17 @@ export function useCardPresentation(
     // intrinsic iframe viewport NEVER follows the shell's animated height.
     if (!scrolls) shell.dataset.cardGeometry = "natural";
     const whole = shown ? heldHeight(shown) + (scrolls ? overflow : 0) : 0;
-    // A short card has room to spare, which a part that gains takes up first: the card stays where
-    // it is while that lies between its height with the gain and without.
-    const least = Math.min(whole, whole - gained);
-    const most = Math.max(whole, whole - gained);
-    const natural = Math.min(
-      cap,
-      keeps ? held.target : Math.min(most, Math.max(least, held.target)),
-    );
+    let natural = whole;
+    if (gained !== 0) {
+      // A short card has room to spare, which a part that gains takes up first: the card stays
+      // where it is while that lies between its height with the gain and without. The overflow is
+      // whole pixels, so either can be most of one off. `target` is no height after a press.
+      const rounding = scrolls ? 1 : 0;
+      const least = Math.min(whole, whole - gained) - rounding;
+      const most = Math.max(whole, whole - gained) + rounding;
+      natural = Math.min(most, Math.max(least, Number.parseFloat(shell.style.height)));
+    }
+    natural = Math.min(cap, natural);
     const card = shown?.querySelector<HTMLElement>("[data-response-card]");
     // A lone card's one field is its own chrome, above its choices (INF-924).
     const chrome = card ? chromeParts(card).reduce((sum, part) => sum + laidOutHeight(part), 2) : 0;
@@ -429,8 +429,7 @@ export function useCardPresentation(
     const mutations = new MutationObserver(() => {
       scheduleRef.current();
     });
-    // A body can take its height before it counts as drawn, so the end of the keeping is a change of its own.
-    mutations.observe(shell, { childList: true, subtree: true, attributeFilter: [KEEPS_HEIGHT] });
+    mutations.observe(shell, { childList: true, subtree: true });
     watch.current();
     reconcile.current();
     const motion = matchMedia("(prefers-reduced-motion: reduce)");

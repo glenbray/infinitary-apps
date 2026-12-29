@@ -10,7 +10,11 @@ const TASKS = [
   { id: "survey-coast", title: "Survey the coast", goal: "Chart the coast from the cape." },
   { id: "light-beacon", title: "Light the beacon", goal: "Light it at dusk each day." },
   { id: "mend-nets", title: "Mend the nets", goal: "Mend each net by the first herring." },
-  { id: "coil-ropes", title: "Coil the ropes", goal: "Coil each rope sunwise on the quay." },
+  {
+    id: "coil-ropes",
+    title: "Coil the ropes",
+    goal: "Coil each rope sunwise on the quay, cut out the worn lengths and whip both ends, then hang the coils in the loft by length with the longest nearest the door. List the ones too short to use again, say which boats they came off, and leave the list with the harbour office before the spring tide, so that the new rope is ordered in time.",
+  },
   { id: "stow-sails", title: "Stow the sails", goal: "Dry each sail before it is stowed." },
   { id: "tar-hull", title: "Tar the hull", goal: "Tar it from the keel up at low water." },
   { id: "splice-lines", title: "Splice the lines", goal: "Splice each mooring line's worn end." },

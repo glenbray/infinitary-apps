@@ -462,6 +462,7 @@ test("a use and a run read after the record shows are there to scroll to, and le
   opened = "coil-ropes";
   await openAnew();
   await expect.poll(() => cell("resource-use")?.textContent).toBe("Use unavailable");
+  await drawBody(28);
   await settled();
   const room = cell("resource-use")?.getBoundingClientRect().width;
   const seen = watchCard();
@@ -486,6 +487,15 @@ test("a use and a run read after the record shows are there to scroll to, and le
   const run = cell("load")?.getBoundingClientRect();
   expect(run?.top).toBeGreaterThanOrEqual(card?.top ?? Number.NaN);
   expect(run?.bottom).toBeLessThanOrEqual(card?.bottom ?? Number.NaN);
+
+  const before = shell()?.offsetHeight ?? 0;
+  const title = inRecord("title");
+  for (const type of ["pointerdown", "pointerup"])
+    title?.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+  await pressBodyRow(["details"], 120);
+  await expect
+    .poll(() => shell()?.offsetHeight, { message: "the card follows a row pressed in it" })
+    .toBeGreaterThan(before);
 });
 
 // Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws

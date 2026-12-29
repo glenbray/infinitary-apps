@@ -368,13 +368,12 @@ export function RecordCard({
   // More row, so its facts show at once; where the frame is more than that
   // row, the skeleton, or the failed read's line, stays until it has drawn.
   // Past the time the stage gives a body, the details show without it: on
-  // Info the card takes their height and scrolls to a body that comes later,
-  // and elsewhere, where the body is all there is, it keeps the height it has
-  // until then.
+  // Info the card takes their height and scrolls to a body that comes later;
+  // elsewhere the body is all there is, and an empty card is as short as one
+  // with the skeleton, at the card's least height.
   const openAtBirth = useMemo(() => recordOpenSections.get(taskId) ?? [], [taskId]);
   const placeKept = view === "info" && !openAtBirth.includes("details");
   const awaitsBody = ahead && detail !== null && !whole && !placeKept;
-  const keepsHeight = awaitsBody && bodyOverdue && view !== "info";
   useEffect(() => {
     if (!awaitsBody) return;
     const timer = setTimeout(() => setBodyOverdue(true), HOLD_LIMIT_MS);
@@ -668,11 +667,7 @@ export function RecordCard({
         )
       }
     >
-      <div
-        data-record-card={taskId}
-        data-keeps-height={keepsHeight && shown ? "" : undefined}
-        aria-busy={awaited || undefined}
-      >
+      <div data-record-card={taskId} aria-busy={awaited || undefined}>
         {awaited && <RecordSkeleton widths={["38%", "92%", "78%", "54%"]} />}
         {/* Info (INF-2261), shaped like the hover preview: the attention
             sentence, the relations and the goal with the captain's words

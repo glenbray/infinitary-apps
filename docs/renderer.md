@@ -232,7 +232,7 @@ It shows the key, title and status the Tasks list has (`taskInHand`) over a skel
 On Info that is as soon as they arrive, with the place of the frame's closed More row kept, so the frame draws into a space already there.
 On Cards and Activity, and where More was left open, the frame is most of the body, so the skeleton stays until it has drawn, but no longer than the stage waits for a record (`HOLD_LIMIT_MS`).
 Past that,
-Cards and Activity show an empty body at the height the card already has until the frame draws (`data-keeps-height`),
+Cards and Activity show an empty body until the frame draws, at the card's least height, which the skeleton does not fill either,
 and Info shows its facts at their height and scrolls to a frame that draws later (`data-grows-inside`).
 On Info in such a window the row of facts is marked so too: a use or run read after the card took its height wraps inside, and the card scrolls to it.
 A press on the card keeps the skeleton, or the failed read's line, until its release (`useHeldUnderPress`): both stand before the key, which would slide from under the pointer.
@@ -283,7 +283,6 @@ what it gains later stays inside the card,
 which scrolls to it,
 until the card's width changes or the part goes,
 as when the record turns to another view.
-An entry holding `data-keeps-height` keeps the height the card already has, up to a change of entry or width.
 It measures a card as laid out, never as drawn:
 the last frames of an arrival draw it under half a pixel short,
 and a card sized by them would rest with a scrollbar and nothing to scroll (`tests/browser/card-settles-whole.test.tsx`).
