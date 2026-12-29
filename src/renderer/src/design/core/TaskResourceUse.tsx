@@ -76,11 +76,20 @@ export function TaskResourceUse({ taskId }: { taskId: string }) {
       computer.reading.status === "fresh" &&
       computer.reading.observation.processes?.status === "sampled",
   );
-  const use = shares.length
-    ? shares.flatMap((share, index) => (index ? ["; ", share] : [share]))
-    : sampled
-      ? m.uiTaskResourceUseEmpty()
-      : m.uiTaskResourceUseUnavailable();
+  const use = shares.length ? (
+    shares.flatMap((share, index) => (index ? ["; ", share] : [share]))
+  ) : sampled ? (
+    m.uiTaskResourceUseEmpty()
+  ) : (
+    // A computer is read after its task's record shows, and wider words would then wrap the
+    // record's row of facts and grow its card, so those words have their room already.
+    <span style={{ display: "grid" }}>
+      <span style={{ gridArea: "1 / 1" }}>{m.uiTaskResourceUseUnavailable()}</span>
+      <span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
+        {m.uiTaskResourceUseEmpty()}
+      </span>
+    </span>
+  );
   // Cells in the record's row of facts, beside Runs on (INF-2261, the
   // captain's pick: "A Use cell beside Runs on, dim mono"), and the run the
   // load line holds for the task beside it.

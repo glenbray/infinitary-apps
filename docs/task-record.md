@@ -1123,6 +1123,7 @@ on a Mac with an Apple chip it also names the share of the graphics chip the tas
 and a share the computer did not read adds nothing;
 RSS can count shared pages more than once and is not unique physical memory.
 An unavailable, stale or older reading stays explicit as Use unavailable; no matching processes in sampled computers says No processes running for this task.
+Use unavailable has the room of those longer words, so a first reading that comes after the record shows, as from another computer, wraps no row and grows no card.
 The window words each figure and state in its own language (`taskResourceWords`,
 `uiTaskResourceUse*`),
 while the memory pressure line,

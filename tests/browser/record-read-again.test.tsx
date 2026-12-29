@@ -1,3 +1,5 @@
+import { macBookResourcesView } from "@shared/macBookResourceReading";
+import type { ComputerResourcesView } from "@shared/resources";
 import type { TaskDetail } from "@shared/tasks";
 import type { ThisMac } from "@shared/thisMac";
 import { beforeAll, expect, test } from "vitest";
@@ -27,6 +29,29 @@ const controlling = (contact: "in-reach" | "lost", linkBack?: number): ThisMac =
   caughtUp: 0,
   ...(linkBack ? { linkBack } : {}),
 });
+
+/** The MacBook's real reading, with its programs read and none of them a task's. */
+const NOTHING_RUNS: ComputerResourcesView = {
+  computers: macBookResourcesView.computers.map((computer) =>
+    computer.reading.status === "fresh"
+      ? {
+          ...computer,
+          reading: {
+            ...computer.reading,
+            observation: {
+              ...computer.reading.observation,
+              processes: {
+                status: "sampled",
+                processCount: 611,
+                tasks: [],
+                other: { cpuCores: 1.2, residentBytes: 9_663_676_416, processCount: 611 },
+              },
+            },
+          },
+        }
+      : computer,
+  ),
+};
 
 /** The record under test: one opened earlier stays in the page behind it. */
 let opened = "";
@@ -236,6 +261,30 @@ test("a record opened on Activity keeps its skeleton for its body, and no longer
   expect(drawn()).toBe("a skeleton");
   const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
   await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
+});
+
+// Intent: #3286's review, "let the record change its size once, not twice". A running task's use is a
+// reading of its own, which another computer answers after its record's details.
+// Wider words wrap the row of facts and grow the card.
+test("a task's use has the room its words take before another computer has read it", async () => {
+  carries = true;
+  brought = Promise.resolve();
+  bridge.answer("inf:computers:resources", {
+    computers: [
+      { computerId: null, label: "Mac mini", reading: { status: "unknown", reason: "missing" } },
+    ],
+  });
+  opened = "coil-ropes";
+  await openAnew();
+  const use = () =>
+    document.querySelector<HTMLElement>(`[data-task-record="${opened}"] [data-task-resource-use]`);
+  await expect.poll(() => use()?.textContent).toContain("Use unavailable");
+  const room = use()?.getBoundingClientRect().width;
+
+  bridge.answer("inf:computers:resources", NOTHING_RUNS);
+  bridge.push("inf:computers:resources", NOTHING_RUNS);
+  await expect.poll(() => use()?.textContent).toBe("No processes running for this task");
+  expect(use()?.getBoundingClientRect().width).toBe(room);
 });
 
 // Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws

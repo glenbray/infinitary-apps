@@ -1096,6 +1096,7 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
   one whose link goes first says it could not be read and keeps its key and title,
   a press on that key keeps it under the pointer while the record is read again,
   one opened on Activity keeps the skeleton until its body draws or its time is up,
+  a running task's use has the room its words take before they arrive,
   and one whose details the window holds waits for its body,
   unseen.
 - `tests/e2e/view-home-moved.spec.ts`: the other Mac starts again at another address, which no address the window keeps names; the window refuses another computer announcing Infinitary with a key of its own, comes back by the other Mac's announcement, keeps its new address, and that Mac pairs nothing new.
