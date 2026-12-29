@@ -4,6 +4,7 @@ import { openDatabase } from "../../src/core/storage/db";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { buildPairingLink, parsePairingLink } from "../../src/shared/devices";
+import { DROPPED_BEFORE_START_ACTIVITY } from "../../src/shared/recordDrop";
 import { scratchDir } from "../helpers/scratchDirs";
 import { slowLink } from "../helpers/slowLink";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -18,7 +19,10 @@ import {
   pressRow,
   RECORD_FRAME_SELECTOR,
   recordCard,
+  recordFrame,
+  showRecordTab,
 } from "./rails";
+import { refuseNext, releaseSave } from "./settings";
 import { cardLeave, shownCard, shownEntry, stageAtRest } from "./stack";
 
 /**
@@ -203,6 +207,32 @@ test("a window far from its home opens a task's record at the press, and fills i
     await expect(skeleton).toHaveCount(0);
     await stageAtRest(page);
     expect(await heights(), "its height over the skeleton, then the one it keeps").toHaveLength(2);
+
+    // "A record already shown keeps its facts when a later read of it fails" (TaskRecord.prompt.md),
+    // its Activity lines among them, until one answers.
+    await showRecordTab(page, "activity");
+    const lines = recordFrame(page).locator("[data-record-timeline]");
+    await expect(lines).toBeVisible();
+    await recordFrame(page)
+      .locator("[data-record-content]")
+      .evaluate((content) => {
+        const gone = () => content.toggleAttribute("data-went-away", true);
+        new MutationObserver(gone).observe(content, { attributeFilter: ["hidden"] });
+      });
+    const LINK_GONE = "The connection to the other Mac went mid-request.";
+    await refuseNext(far.app, "inf:tasks:detail", false, LINK_GONE, true);
+    await home.page.evaluate(() => window.infinitary.task.pin("buoys", true));
+    await releaseSave(far.app);
+    const nothingElse = { parts: [], waiting: [], underway: [] };
+    await home.page.evaluate(
+      (review) => window.infinitary.task.run("buoys", "drop-task", review),
+      nothingElse,
+    );
+    await expect(lines).toContainText(DROPPED_BEFORE_START_ACTIVITY);
+    await expect(
+      recordFrame(page).locator("[data-record-content]"),
+      "the lines never left while the read failed",
+    ).not.toHaveAttribute("data-went-away");
 
     slowed.slowTo(0);
     await pressRow(page, lamp);

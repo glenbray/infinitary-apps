@@ -4,10 +4,10 @@ import type { ComputerResourcesView } from "@shared/resources";
 import type { TaskDetail } from "@shared/tasks";
 import type { ThisMac } from "@shared/thisMac";
 import { beforeAll, expect, test } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
-import { openSize, openWindow } from "./window";
+import { APP_WINDOW, openSize, openWindow } from "./window";
 
 /**
  * A task's record in a window whose first mate works on another computer.
@@ -188,7 +188,7 @@ const drawn = () => {
 const FIRST = ["stage:drawn", "stage:visible"];
 const cameFirst = () =>
   performance.getEntriesByType("mark").find(({ name }) => FIRST.includes(name))?.name;
-const openAnew = async (view?: "activity") => {
+const openAnew = async (view?: "activity" | "cards") => {
   for (const name of FIRST) performance.clearMarks(name);
   const { useShellStore } = await import("../../src/renderer/src/app/store");
   useShellStore.getState().openRecord(opened, undefined, view);
@@ -276,6 +276,26 @@ const pressBodyRow = (open: string[], height: number) =>
     { type: "request", id: 1, verb: "action", action: "record-sections", value: { open } },
     { type: "resize", width: 640, height, initialized: true, live: true },
   ]);
+/** Gives the page a row with a Tab stop, as its Cards and Activity lines and More are. */
+async function putBodyRow(): Promise<void> {
+  const frame = () => inRecord("body")?.querySelector("iframe");
+  await expect.poll(() => frame()?.title).toBeTruthy();
+  await commands.evaluateInFrame(
+    { title: frame()?.title as string },
+    `() => document.body.append(document.createElement("button"))`,
+  );
+}
+/** Whether Tab lands in the page on its way from the record's own tabs to past the record. */
+async function tabReachesBody(): Promise<boolean> {
+  const record = document.querySelector<HTMLElement>(`[data-task-record="${opened}"]`);
+  record?.querySelector<HTMLElement>("[data-task-tab]")?.focus();
+  if (!record?.contains(document.activeElement)) throw new Error("the record's tabs take no focus");
+  while (record.contains(document.activeElement)) {
+    if (document.activeElement?.closest("[data-record-body]")) return true;
+    await userEvent.tab();
+  }
+  return false;
+}
 async function sayFromBody(messages: Record<string, unknown>[]): Promise<void> {
   const frame = () => inRecord("body")?.querySelector("iframe");
   await expect.poll(() => frame()?.title).toBeTruthy();
@@ -350,7 +370,8 @@ test("a press held on a record's key keeps it under the pointer while the record
 });
 
 // Intent: #3286's reviews, "on Cards and Activity the frame is the whole body, so keep the bars until it
-// has drawn", "let the record change its size once, not twice", and a skeleton is never for good.
+// has drawn", "let the record change its size once, not twice", and a skeleton is never for good. Tab
+// matches what is in sight (docs/keyboard.md), so it passes over rows the page holds and has yet to draw.
 test("a record on Activity keeps its skeleton for its body, no longer than the stage waits, and its height until the body draws", async () => {
   await emptyStage();
   carries = true;
@@ -372,10 +393,13 @@ test("a record on Activity keeps its skeleton for its body, no longer than the s
   const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
   await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
   await settled();
+  await putBodyRow();
+  expect(await tabReachesBody(), "no row takes the keyboard while none is in sight").toBe(false);
 
   await drawBody(240);
   await expect.poll(() => inRecord("body")?.offsetHeight).toBe(240);
   await settled();
+  expect(await tabReachesBody()).toBe(true);
   expect(pastEdge()).toBeLessThanOrEqual(1);
   const { heights, shows } = seen();
   expect(heights, "the skeleton's height, then the one that shows the body").toHaveLength(2);
@@ -449,9 +473,9 @@ test.for([
   },
 );
 
-// The same intent, for details already in sight: a record that came back on Info and is turned to Activity
+// The same intent, for details already in sight: a record that came back on Info and is turned to Cards
 // before its page draws neither says again that it could not be read nor goes back to its skeleton.
-test("a record that came back keeps its details in sight when it is turned to Activity before its body draws", async () => {
+test("a record that came back keeps its details in sight when it is turned to Cards before its body draws", async () => {
   await emptyStage();
   await openRefused("caulk-seams");
   carries = true;
@@ -459,11 +483,14 @@ test("a record that came back keeps its details in sight when it is turned to Ac
   bridge.push("inf:devices:this-mac", controlling("in-reach", 5));
   await expect.poll(() => words("unread")).toBeUndefined();
   const seen = watchCard();
-  await openAnew("activity");
+  await openAnew("cards");
   await expect.poll(() => words("goal")).toBeUndefined();
   await settled();
+  await putBodyRow();
+  expect(await tabReachesBody(), "no row takes the keyboard while none is in sight").toBe(false);
   await drawBody(240);
   await expect.poll(() => inRecord("body")?.offsetHeight).toBe(240);
+  expect(await tabReachesBody()).toBe(true);
   expect(seen().shows).toEqual(["its details"]);
 });
 
@@ -535,6 +562,28 @@ test("a use and a run read after the record shows are there to scroll to, and le
   await expect
     .poll(() => shell()?.offsetHeight, { message: "the card follows a row pressed in it" })
     .toBeGreaterThan(before);
+});
+
+// Intent: docs/keyboard.md, every feature works from the keyboard. Chromium draws no page that lies below
+// the card's edge, so its row takes the keyboard undrawn, and focus is what brings it into sight.
+test("a body below the card's edge takes the keyboard before it has drawn", async () => {
+  await emptyStage();
+  await page.viewport(APP_WINDOW.width, 420);
+  carries = true;
+  const bring = holdDetails();
+  opened = "coil-ropes";
+  await openAnew();
+  await expect.poll(drawn).toBe("a skeleton");
+  bring();
+  await expect.poll(drawn).toBe("its details");
+  await settled();
+  const top = () => (inRecord("body")?.getBoundingClientRect().top ?? 0) + 1;
+  const edge = cardBody()?.getBoundingClientRect().bottom ?? Number.NaN;
+  expect(top(), "the body lies past the card's edge").toBeGreaterThan(edge);
+  await putBodyRow();
+  expect(await tabReachesBody()).toBe(true);
+  expect(top()).toBeLessThan(edge);
+  await openSize();
 });
 
 // Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws

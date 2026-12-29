@@ -556,14 +556,17 @@ export function RecordCard({
       .catch(() => {});
   };
 
+  // A body in sight whose rows have yet to draw gives the keyboard and a screen reader none of them; one
+  // below the card's edge draws once they scroll to it.
+  const bodyUnseen = ownView || !shown || (ahead && !whole);
   const placeHeight = ownView ? 0 : view === "info" && shown ? MORE_ROW_HEIGHT : MIN_BODY_HEIGHT;
   const bodyRef = useCardReadingPlace(recordReadingPlaceId(taskId));
   // The frame takes its open rows at birth and reports changes back; the
   // shown tab follows the record's stack entry.
   const secrets = useRecordSecrets(taskId, detail, view === "activity");
   const frameState = useMemo(
-    () => ({ openSections: openAtBirth, view, secrets }),
-    [openAtBirth, view, secrets],
+    () => ({ openSections: openAtBirth, view, secrets, keepsRead: far }),
+    [openAtBirth, view, secrets, far],
   );
   const [wordsOpen, setWordsOpen] = useState(() => openAtBirth.includes(WORDS_SECTION));
   useEffect(() => {
@@ -782,10 +785,10 @@ export function RecordCard({
           ref={recordBody}
           data-record-body=""
           data-grows-inside={view === "info" && shown && bodyOverdue ? "" : undefined}
-          // Unseen on Files and Timeline, and while the record is unread or over its skeleton,
-          // the frame takes no focus, Tab stop or word cursor.
-          inert={ownView || !shown}
-          aria-hidden={ownView || !shown || undefined}
+          // Unseen on Files and Timeline, while the record is unread or over its skeleton, and until
+          // it has drawn in a record already in sight, the frame takes no focus, Tab stop or word cursor.
+          inert={bodyUnseen}
+          aria-hidden={bodyUnseen || undefined}
           style={{
             margin: `0 -${RECORD_ROW_BLEED_PX}px`,
             // On Files and Timeline the frame keeps its place in the record, unseen, so Info,

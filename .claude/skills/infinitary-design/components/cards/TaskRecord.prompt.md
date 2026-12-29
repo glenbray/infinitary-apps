@@ -13,7 +13,7 @@ A task the window's list does not hold reads Loading in the pill, with one bar f
 A window that controls another computer shows this from the press; on the first mate's own computer the record appears once, whole, so it shows only when the details take longer than the stage waits.
 When that read fails, the pill reads Not loaded, untinted, since the failure is the read's and not the task's; beside it "This record could not be read." and `Try again` (secondary, small, a Tab stop), which is pending while it reads; the key and the title stay where the window's list holds the task, and nothing else is drawn.
 The record also comes by itself once the link to the first mate's computer is back; the words stay until its details take their place, and no skeleton comes between.
-A record already shown keeps its facts when a later read of it fails.
+A record already shown keeps its facts when a later read of it fails, and in a window that controls another computer its page keeps its rows too.
 The model is not in the top row: it is a cell of the Info tab's row of facts, read the way the crew summary reads it (FI3-565 piece 2).
 
 **Spend.**

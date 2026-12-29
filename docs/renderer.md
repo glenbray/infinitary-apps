@@ -237,6 +237,10 @@ and Info shows its facts at their height and scrolls to a frame that draws later
 Until it has drawn,
 the frame of a record in sight has no more than its kept place,
 since the sizes its page reports before then can differ from the one it draws at.
+Until then it is inert and hidden from assistive technology too,
+so Tab passes over rows that are not in sight,
+except on Info with the frame below the card's edge,
+where the focus is what brings it into sight to draw.
 On Info in such a window the row of facts is marked so too: a use or run read after the card took its height wraps inside, and the card scrolls to it.
 A press on the card keeps the skeleton, or the failed read's line, until its release (`useHeldUnderPress`): both stand before the key, which would slide from under the pointer.
 When the link goes first, the read fails, and the record keeps its key and title and says it could not be read, with Try again, in the skeleton's place.
@@ -247,6 +251,9 @@ and a fresh frame draws behind it,
 since the one before may have drawn that it could not be read.
 Details once in sight stay there when the record turns to another view before its frame has drawn,
 and when a later read of it fails.
+Its frame keeps its rows then too, as the record's state asks of it (`keepsRead`);
+on the first mate's own computer such a failure is no lost link,
+and the frame says the record could not be read.
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.
 When Info's facts push the body frame below the card's scroller, the record is ready once those facts are drawn (`useBodyOutOfSight`, INF-8653).

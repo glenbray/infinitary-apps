@@ -1098,15 +1098,17 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
   a row whose task has no card opens its record at the press,
   over a skeleton its details replace once the answers are carried again,
   a press on the record as they arrive holds it still until the release, which reaches the key and Hide,
-  and on an empty stage the record has two heights, the skeleton's and the one it keeps.
+  on an empty stage the record has two heights, the skeleton's and the one it keeps,
+  and its Activity lines stay in sight while a later read of it fails.
 - `tests/browser/record-read-again.test.tsx`:
   a record opened before its details arrive shows what the Tasks list says of the task,
   one whose link goes first says it could not be read and keeps its key and title,
   a press on that key keeps it under the pointer while the record is read again,
   one opened on Activity keeps the skeleton until its body draws or its time is up, and its height until the body draws, though a later read fails,
+  Tab passes over that body until it has drawn, and reaches one that lies below the card's edge,
   one with More left open scrolls to a body drawn past its time,
   one that comes back after a failed read says so until its details take the words' place, even past that time,
-  and keeps them in sight when it turns to Activity before its body draws,
+  and keeps them in sight when it turns to Cards before its body draws,
   a running task's use and run are there with its details,
   one read later leaves the card's height alone and is there to scroll to,
   and one whose details the window holds waits for its body,
