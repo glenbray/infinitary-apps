@@ -22,7 +22,7 @@ import {
   recordFrame,
   showRecordTab,
 } from "./rails";
-import { refuseNext, releaseSave } from "./settings";
+import { REFUSAL, refuseNext, releaseSave } from "./settings";
 import { cardLeave, shownCard, shownEntry, stageAtRest } from "./stack";
 
 /**
@@ -219,8 +219,7 @@ test("a window far from its home opens a task's record at the press, and fills i
         const gone = () => content.toggleAttribute("data-went-away", true);
         new MutationObserver(gone).observe(content, { attributeFilter: ["hidden"] });
       });
-    const LINK_GONE = "The connection to the other Mac went mid-request.";
-    await refuseNext(far.app, "inf:tasks:detail", false, LINK_GONE, true);
+    await refuseNext(far.app, "inf:tasks:detail", false, REFUSAL, true);
     await home.page.evaluate(() => window.infinitary.task.pin("buoys", true));
     await releaseSave(far.app);
     const nothingElse = { parts: [], waiting: [], underway: [] };
