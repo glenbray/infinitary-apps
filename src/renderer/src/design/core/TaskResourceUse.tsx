@@ -83,11 +83,8 @@ export function TaskResourceUse({ taskId }: { taskId: string }) {
   ) : (
     // A computer is read after its task's record shows, and wider words would then wrap the
     // record's row of facts and grow its card, so those words have their room already.
-    <span style={{ display: "grid" }}>
-      <span style={{ gridArea: "1 / 1" }}>{m.uiTaskResourceUseUnavailable()}</span>
-      <span aria-hidden="true" style={{ gridArea: "1 / 1", visibility: "hidden" }}>
-        {m.uiTaskResourceUseEmpty()}
-      </span>
+    <span data-task-resource-room={m.uiTaskResourceUseEmpty()}>
+      <span>{m.uiTaskResourceUseUnavailable()}</span>
     </span>
   );
   // Cells in the record's row of facts, beside Runs on (INF-2261, the

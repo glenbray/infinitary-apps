@@ -278,7 +278,7 @@ test("a task's use has the room its words take before another computer has read 
   await openAnew();
   const use = () =>
     document.querySelector<HTMLElement>(`[data-task-record="${opened}"] [data-task-resource-use]`);
-  await expect.poll(() => use()?.textContent).toContain("Use unavailable");
+  await expect.poll(() => use()?.textContent).toBe("Use unavailable");
   const room = use()?.getBoundingClientRect().width;
 
   bridge.answer("inf:computers:resources", NOTHING_RUNS);
