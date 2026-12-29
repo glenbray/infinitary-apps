@@ -263,6 +263,8 @@ export function RecordCard({
   const [ahead, setAhead] = useState(false);
   /** The body had its time to draw over the skeleton, and did not. */
   const [bodyOverdue, setBodyOverdue] = useState(false);
+  /** The details took the place of the skeleton or the failed read's line, and keep it. */
+  const [placed, setPlaced] = useState(false);
   /** What the home says its computers use, asked for at the press. */
   const [firstUse, setFirstUse] = useState<ComputerResourcesView>();
   const far = useShellStore((s) => isView(s.thisMac));
@@ -277,6 +279,7 @@ export function RecordCard({
     setFrameDrawn(false);
     setAhead(false);
     setBodyOverdue(false);
+    setPlaced(false);
     setFirstUse(undefined);
     let here = true;
     // The home answers in the order it is asked, and keeps this reading while crew work runs: asked
@@ -304,8 +307,9 @@ export function RecordCard({
           answer = "read";
         },
         onError: () => {
-          setFailures((n) => n + 1);
+          // One that fails later takes nothing from the details already here.
           if (answer === "read") return;
+          setFailures((n) => n + 1);
           answer = "failed";
           setAhead(true);
         },
@@ -369,21 +373,23 @@ export function RecordCard({
   // row, the skeleton, or the failed read's line, stays until it has drawn.
   // Past the time the stage gives a body, the details show without it: on
   // Info the card takes their height and scrolls to a body that comes later;
-  // elsewhere the body is all there is, and an empty card is as short as one
-  // with the skeleton, at the card's least height.
+  // elsewhere the body is all there is, so an empty card, as short as one with
+  // the skeleton at the card's least height, takes the skeleton's place, but
+  // never that of a failed read's line and its way to try again.
   const openAtBirth = useMemo(() => recordOpenSections.get(taskId) ?? [], [taskId]);
   const placeKept = view === "info" && !openAtBirth.includes("details");
-  const awaitsBody = ahead && detail !== null && !whole && !placeKept;
+  const awaitsBody = ahead && detail !== null && !whole && !placeKept && !placed;
   useEffect(() => {
     if (!awaitsBody) return;
     const timer = setTimeout(() => setBodyOverdue(true), HOLD_LIMIT_MS);
     return () => clearTimeout(timer);
   }, [awaitsBody]);
+  const keepsPlace = awaitsBody && !(bodyOverdue && (view === "info" || failures === 0));
   // The status and the failed read's line stand before the key, so a read
   // that answers under a press would slide the key from under the pointer.
   const answer = useMemo(
-    () => ({ taskId, detail: awaitsBody && !bodyOverdue ? null : detail, failures }),
-    [taskId, awaitsBody, bodyOverdue, detail, failures],
+    () => ({ taskId, detail: keepsPlace ? null : detail, failures }),
+    [taskId, keepsPlace, detail, failures],
   );
   const cardRef = useMemo(
     () => ({
@@ -400,6 +406,9 @@ export function RecordCard({
   // so the frame stays mounted, unseen, until the record is read.
   const unread = read.detail === null && read.failures > 0;
   const awaited = read.detail === null && !unread;
+  useEffect(() => {
+    if (read.detail) setPlaced(true);
+  }, [read.detail]);
 
   const detailRef = useRef(detail);
   detailRef.current = detail;
@@ -547,6 +556,7 @@ export function RecordCard({
       .catch(() => {});
   };
 
+  const placeHeight = ownView ? 0 : view === "info" && shown ? MORE_ROW_HEIGHT : MIN_BODY_HEIGHT;
   const bodyRef = useCardReadingPlace(recordReadingPlaceId(taskId));
   // The frame takes its open rows at birth and reports changes back; the
   // shown tab follows the record's stack entry.
@@ -781,11 +791,12 @@ export function RecordCard({
             // On Files and Timeline the frame keeps its place in the record, unseen, so Info,
             // Cards and Activity come back without drawing it again. Under the skeleton or the
             // failed read's line a pixel of it stays in sight, without which Chromium gives it no
-            // frames to draw in.
-            ...(ownView || !shown
-              ? { height: ownView ? 0 : MIN_BODY_HEIGHT, overflow: "hidden" }
+            // frames to draw in. In a record already in sight the body has no more than its kept
+            // place until it has drawn: the sizes its page reports before then are not its own.
+            ...(ownView || !shown || (ahead && !frameDrawn && !bodyFailed)
+              ? { height: placeHeight, overflow: "hidden" }
               : {}),
-            ...(ahead && view === "info" && shown ? { minHeight: MORE_ROW_HEIGHT } : {}),
+            ...(ahead ? { minHeight: placeHeight } : {}),
           }}
         >
           <FrameMount

@@ -234,14 +234,19 @@ On Cards and Activity, and where More was left open, the frame is most of the bo
 Past that,
 Cards and Activity show an empty body until the frame draws, at the card's least height, which the skeleton does not fill either,
 and Info shows its facts at their height and scrolls to a frame that draws later (`data-grows-inside`).
+Until it has drawn,
+the frame of a record in sight has no more than its kept place,
+since the sizes its page reports before then can differ from the one it draws at.
 On Info in such a window the row of facts is marked so too: a use or run read after the card took its height wraps inside, and the card scrolls to it.
 A press on the card keeps the skeleton, or the failed read's line, until its release (`useHeldUnderPress`): both stand before the key, which would slide from under the pointer.
 When the link goes first, the read fails, and the record keeps its key and title and says it could not be read, with Try again, in the skeleton's place.
 Once the record is read again,
-that line stands until the details may take its place,
-by the same rules as the skeleton,
+that line stands until the details can take its place,
+on Cards and Activity until the frame has drawn, however long that takes,
 and a fresh frame draws behind it,
 since the one before may have drawn that it could not be read.
+Details once in sight stay there when the record turns to another view before its frame has drawn,
+and when a later read of it fails.
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.
 When Info's facts push the body frame below the card's scroller, the record is ready once those facts are drawn (`useBodyOutOfSight`, INF-8653).

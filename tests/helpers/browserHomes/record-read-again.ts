@@ -18,6 +18,8 @@ const TASKS = [
   { id: "stow-sails", title: "Stow the sails", goal: "Dry each sail before it is stowed." },
   { id: "tar-hull", title: "Tar the hull", goal: "Tar it from the keel up at low water." },
   { id: "splice-lines", title: "Splice the lines", goal: "Splice each mooring line's worn end." },
+  { id: "fell-spars", title: "Fell the spars", goal: "Fell two spars before the sap rises." },
+  { id: "caulk-seams", title: "Caulk the seams", goal: "Caulk each seam below the waterline." },
   {
     id: "drive-piles",
     title: "Drive the piles",

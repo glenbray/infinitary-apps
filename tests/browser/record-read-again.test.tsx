@@ -260,16 +260,15 @@ function watchCard(): () => { heights: number[]; shows: string[] } {
 }
 
 /**
- * What the page of the record's frame tells the window once it has drawn at `height`, which the
- * shell's scheme, serving none here, never does. The first report comes before the page counts as drawn.
+ * What the page of the record's frame tells the window as it draws at `height`, which the shell's
+ * scheme, serving none here, never does. A page reports its size before it counts as drawn too, and
+ * can be taller then, as with its words not yet in the app's font.
  */
 async function drawBody(height: number): Promise<void> {
   const size = { type: "resize", width: 640, height };
-  await sayFromBody([
-    { type: "ready" },
-    { ...size, initialized: false },
-    { ...size, initialized: true },
-  ]);
+  await sayFromBody([{ type: "ready" }, { ...size, height: height + 60, initialized: false }]);
+  for (const _ of [1, 2, 3]) await new Promise((frame) => requestAnimationFrame(frame));
+  await sayFromBody([{ ...size, initialized: true }]);
 }
 /** A person's press on one of the page's own rows, which leaves `open` open and the page at `height`. */
 const pressBodyRow = (open: string[], height: number) =>
@@ -364,6 +363,12 @@ test("a record on Activity keeps its skeleton for its body, no longer than the s
   bring();
   await detailsHere();
   expect(drawn()).toBe("a skeleton");
+  // The link goes as every read is asked anew, which takes nothing from the details already here.
+  carries = false;
+  const before = asked;
+  const { resyncReads } = await import("../../src/renderer/src/plugins/reads/resync");
+  resyncReads();
+  await expect.poll(() => asked).toBeGreaterThan(before);
   const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
   await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
   await settled();
@@ -372,7 +377,9 @@ test("a record on Activity keeps its skeleton for its body, no longer than the s
   await expect.poll(() => inRecord("body")?.offsetHeight).toBe(240);
   await settled();
   expect(pastEdge()).toBeLessThanOrEqual(1);
-  expect(seen().heights, "the skeleton's height, then the one that shows the body").toHaveLength(2);
+  const { heights, shows } = seen();
+  expect(heights, "the skeleton's height, then the one that shows the body").toHaveLength(2);
+  expect(shows).toEqual(["a skeleton", "its details"]);
 });
 
 // Intent: #3286's review, "let the record change its size once, not twice", where More was left open:
@@ -407,27 +414,57 @@ test("a record whose open More draws past its time keeps the height its facts ga
 });
 
 // Intent: #3286's reviews, "it must say so, and not stay a placeholder" and "let the record change its size
-// once": a record read again goes from saying it could not be read to its details, with no skeleton between.
-test("a record on Activity that comes back says it could not be read until its body has drawn", async () => {
+// once": once a record could not be read, that stands until its details can take its place, whichever of the
+// answer, the page and the end of the stage's wait comes first. The page of the failed read drew its own failure.
+test.for([
+  { page: "in time", taskId: "splice-lines", waits: false, link: 3 },
+  { page: "past the stage's wait", taskId: "fell-spars", waits: true, link: 4 },
+])(
+  "a record on Activity that comes back says it could not be read until its body has drawn, $page",
+  async ({ taskId, waits, link }) => {
+    await emptyStage();
+    await openRefused(taskId, "activity");
+    await drawBody(60);
+    await settled();
+    const seen = watchCard();
+    carries = true;
+    brought = Promise.resolve();
+    bridge.push("inf:devices:this-mac", controlling("in-reach", link));
+    await detailsHere();
+    if (waits) {
+      const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
+      await new Promise((over) => setTimeout(over, HOLD_LIMIT_MS + 500));
+    }
+    await settled();
+    expect(words("unread")).toBe("This record could not be read.");
+
+    await drawBody(240);
+    await expect.poll(() => words("unread")).toBeUndefined();
+    await settled();
+    expect(pastEdge()).toBeLessThanOrEqual(1);
+    expect(seen()).toEqual({
+      heights: [expect.any(Number), expect.any(Number)],
+      shows: ["could not be read", "its details"],
+    });
+  },
+);
+
+// The same intent, for details already in sight: a record that came back on Info and is turned to Activity
+// before its page draws neither says again that it could not be read nor goes back to its skeleton.
+test("a record that came back keeps its details in sight when it is turned to Activity before its body draws", async () => {
   await emptyStage();
-  await openRefused("splice-lines", "activity");
-  await settled();
-  const seen = watchCard();
+  await openRefused("caulk-seams");
   carries = true;
   brought = Promise.resolve();
-  bridge.push("inf:devices:this-mac", controlling("in-reach", 3));
-  await detailsHere();
-  await settled();
-  expect(words("unread")).toBe("This record could not be read.");
-
-  await drawBody(240);
+  bridge.push("inf:devices:this-mac", controlling("in-reach", 5));
   await expect.poll(() => words("unread")).toBeUndefined();
+  const seen = watchCard();
+  await openAnew("activity");
+  await expect.poll(() => words("goal")).toBeUndefined();
   await settled();
-  expect(pastEdge()).toBeLessThanOrEqual(1);
-  expect(seen()).toEqual({
-    heights: [expect.any(Number), expect.any(Number)],
-    shows: ["could not be read", "its details"],
-  });
+  await drawBody(240);
+  await expect.poll(() => inRecord("body")?.offsetHeight).toBe(240);
+  expect(seen().shows).toEqual(["its details"]);
 });
 
 // Intent: #3286's review, "let the record change its size once, not twice". A task's use and its runs are a
@@ -448,6 +485,8 @@ test("a running task's use and run are in its record as its details show", async
   await expect.poll(drawn).toBe("its details");
   expect(cell("resource-use")?.textContent).toBe(USE_WORDS);
   expect(cell("load")?.textContent).toBe(RUN_WORDS);
+  await drawBody(28);
+  await expect.poll(() => inRecord("body")?.offsetHeight).toBe(28);
   await settled();
   expect(pastEdge()).toBeLessThanOrEqual(1);
   expect(seen().heights).toHaveLength(2);
