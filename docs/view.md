@@ -844,7 +844,15 @@ title and status from the Tasks list over a skeleton until its details arrive,
 and its card changes its height once,
 when they take the skeleton's place (`docs/renderer.md`,
 "Replacement presentation and the prepared successor").
-If the connection drops first, the record keeps its key and title, says it could not be read and offers Try again, and it is read by itself once the connection is back.
+The window asks what the computers use as it asks for the details,
+so a running task's use and run are usually there with them;
+read later,
+they leave the card's height alone and the card scrolls to them.
+If the connection drops first,
+the record keeps its key and title,
+says it could not be read and offers Try again,
+and it is read by itself once the connection is back;
+those words stay until its details can take their place.
 Resting the pointer on the row until its summary opens reads the details ahead of the click; once they are in the window, the record opens whole, with no skeleton.
 Rows with a card to show still wait for the first mate's computer when that card has to come back first: one put aside, a question put off with Not now, and a card away for its critique or advice.
 
@@ -1095,8 +1103,11 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
   a record opened before its details arrive shows what the Tasks list says of the task,
   one whose link goes first says it could not be read and keeps its key and title,
   a press on that key keeps it under the pointer while the record is read again,
-  one opened on Activity keeps the skeleton until its body draws or its time is up,
-  a running task's use has the room its words take before they arrive,
+  one opened on Activity keeps the skeleton until its body draws or its time is up, and its height until the body draws,
+  one with More left open scrolls to a body drawn past its time,
+  one that comes back after a failed read says so until its details take the words' place,
+  a running task's use and run are there with its details,
+  one read later leaves the card's height alone and is there to scroll to,
   and one whose details the window holds waits for its body,
   unseen.
 - `tests/e2e/view-home-moved.spec.ts`: the other Mac starts again at another address, which no address the window keeps names; the window refuses another computer announcing Infinitary with a key of its own, comes back by the other Mac's announcement, keeps its new address, and that Mac pairs nothing new.

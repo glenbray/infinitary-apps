@@ -231,8 +231,17 @@ In a window that controls another computer the record's details are a round trip
 It shows the key, title and status the Tasks list has (`taskInHand`) over a skeleton (`RecordSkeleton`), and its card changes its height once, when the details take the skeleton's place.
 On Info that is as soon as they arrive, with the place of the frame's closed More row kept, so the frame draws into a space already there.
 On Cards and Activity, and where More was left open, the frame is most of the body, so the skeleton stays until it has drawn, but no longer than the stage waits for a record (`HOLD_LIMIT_MS`).
+Past that,
+Cards and Activity show an empty body at the height the card already has until the frame draws (`data-keeps-height`),
+and Info shows its facts at their height and scrolls to a frame that draws later (`data-grows-inside`).
+On Info in such a window the row of facts is marked so too: a use or run read after the card took its height wraps inside, and the card scrolls to it.
 A press on the card keeps the skeleton, or the failed read's line, until its release (`useHeldUnderPress`): both stand before the key, which would slide from under the pointer.
 When the link goes first, the read fails, and the record keeps its key and title and says it could not be read, with Try again, in the skeleton's place.
+Once the record is read again,
+that line stands until the details may take its place,
+by the same rules as the skeleton,
+and a fresh frame draws behind it,
+since the one before may have drawn that it could not be read.
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.
 When Info's facts push the body frame below the card's scroller, the record is ready once those facts are drawn (`useBodyOutOfSight`, INF-8653).
@@ -269,6 +278,12 @@ A part that mounts after its entry is watched from then on:
 a card's body,
 which takes its placeholder's place once its thread is read,
 grows the card when a fold opens in it (`tests/browser/card-late-body-fold.test.tsx`).
+A part marked `data-grows-inside` counts at the height it had as the card settled around it:
+what it gains later stays inside the card,
+which scrolls to it,
+until the card's width changes or the part goes,
+as when the record turns to another view.
+An entry holding `data-keeps-height` keeps the height the card already has, up to a change of entry or width.
 It measures a card as laid out, never as drawn:
 the last frames of an arrival draw it under half a pixel short,
 and a card sized by them would rest with a scrollbar and nothing to scroll (`tests/browser/card-settles-whole.test.tsx`).

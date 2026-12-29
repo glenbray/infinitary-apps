@@ -12,6 +12,13 @@ const TASKS = [
   { id: "mend-nets", title: "Mend the nets", goal: "Mend each net by the first herring." },
   { id: "coil-ropes", title: "Coil the ropes", goal: "Coil each rope sunwise on the quay." },
   { id: "stow-sails", title: "Stow the sails", goal: "Dry each sail before it is stowed." },
+  { id: "tar-hull", title: "Tar the hull", goal: "Tar it from the keel up at low water." },
+  { id: "splice-lines", title: "Splice the lines", goal: "Splice each mooring line's worn end." },
+  {
+    id: "drive-piles",
+    title: "Drive the piles",
+    goal: "Drive the quay's new piles at slack tide.",
+  },
   {
     id: "mark-shoals",
     title: "Mark the shoals",

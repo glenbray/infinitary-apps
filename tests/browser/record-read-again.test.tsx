@@ -1,9 +1,10 @@
 import { macBookResourcesView } from "@shared/macBookResourceReading";
+import { FRAME_BRIDGE_VERSION } from "@shared/plugins/bridge";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TaskDetail } from "@shared/tasks";
 import type { ThisMac } from "@shared/thisMac";
 import { beforeAll, expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
 import { openSize, openWindow } from "./window";
@@ -30,8 +31,8 @@ const controlling = (contact: "in-reach" | "lost", linkBack?: number): ThisMac =
   ...(linkBack ? { linkBack } : {}),
 });
 
-/** The MacBook's real reading, with its programs read and none of them a task's. */
-const NOTHING_RUNS: ComputerResourcesView = {
+/** The MacBook's real reading, with its programs read, `taskId`'s three among them and its suite in the load line. */
+const running = (taskId?: string): ComputerResourcesView => ({
   computers: macBookResourcesView.computers.map((computer) =>
     computer.reading.status === "fresh"
       ? {
@@ -43,14 +44,37 @@ const NOTHING_RUNS: ComputerResourcesView = {
               processes: {
                 status: "sampled",
                 processCount: 611,
-                tasks: [],
-                other: { cpuCores: 1.2, residentBytes: 9_663_676_416, processCount: 611 },
+                tasks: taskId
+                  ? [{ taskId, cpuCores: 1.64, residentBytes: 734_003_200, processCount: 3 }]
+                  : [],
+                other: { cpuCores: 1.2, residentBytes: 9_663_676_416, processCount: 608 },
               },
             },
+          },
+          load: {
+            status: "fresh",
+            runs: taskId
+              ? [
+                  {
+                    id: "0e8f8a52-6f0e-4b7e-9d0a-5b1f6f0c2d11",
+                    taskId,
+                    demand: { cpu: 4, memoryBytes: 6_442_450_944 },
+                    state: "running",
+                    ahead: 0,
+                  },
+                ]
+              : [],
           },
         }
       : computer,
   ),
+});
+const NOTHING_RUNS = running();
+/** A computer the first mate has not read yet. */
+const UNREAD: ComputerResourcesView = {
+  computers: [
+    { computerId: null, label: "Mac mini", reading: { status: "unknown", reason: "missing" } },
+  ],
 };
 
 /** The record under test: one opened earlier stays in the page behind it. */
@@ -88,11 +112,11 @@ beforeAll(async () => {
   await openWindow(bridge);
 });
 
-async function openRefused(taskId: string): Promise<void> {
+async function openRefused(taskId: string, view?: "activity"): Promise<void> {
   carries = false;
   opened = taskId;
   const { useShellStore } = await import("../../src/renderer/src/app/store");
-  useShellStore.getState().openRecord(taskId);
+  useShellStore.getState().openRecord(taskId, undefined, view);
   await expect.poll(() => words("unread")).toBe("This record could not be read.");
   expect(words("status")).toBe("Not loaded");
 }
@@ -183,12 +207,93 @@ async function detailsHere(): Promise<void> {
   for (const _ of [1, 2]) await new Promise((frame) => requestAnimationFrame(frame));
 }
 
-test("a record opens before its details arrive, with what the Tasks list says of the task", async () => {
-  carries = true;
+const USE_WORDS = "This computer · 1.64 processors · 700.0 MB resident · 3 processes";
+const RUN_WORDS = "Running on \u2068Mac mini\u2069 · 4 processors · 6.00 GB declared";
+const cell = (name: "resource-use" | "load") =>
+  document.querySelector<HTMLElement>(`[data-task-record="${opened}"] [data-task-${name}]`);
+
+/** Takes every record away, so the next one opens on an empty stage and only its own height is in play. */
+async function emptyStage(): Promise<void> {
+  const { useShellStore } = await import("../../src/renderer/src/app/store");
+  for (const taskId of recordsAsked) useShellStore.getState().closeTaskRecord(taskId as string);
+  await expect.poll(() => document.querySelector("[data-stage-entry]")).toBeNull();
+}
+/** Keeps the next record's details from arriving until the answer is called. */
+function holdDetails(): () => void {
   let bring = () => {};
   brought = new Promise((resolve) => {
     bring = resolve;
   });
+  return () => bring();
+}
+
+const shell = () => document.querySelector<HTMLElement>("[data-card-presentation]");
+const cardBody = () =>
+  document.querySelector<HTMLElement>(`[data-task-record="${opened}"] [data-card-body]`);
+/** How much of the record lies past the card's edge, for its scroller to reach. */
+const pastEdge = () => {
+  const body = cardBody();
+  return body ? body.scrollHeight - body.clientHeight : 0;
+};
+const settled = async () => {
+  const { stageAtRest } = await import("./stack");
+  await stageAtRest();
+};
+
+/** Every height the card has and all the record shows, by the frame, from now until the answer is called. */
+function watchCard(): () => { heights: number[]; shows: string[] } {
+  const heights: number[] = [];
+  const shows: string[] = [];
+  let watching = true;
+  const look = () => {
+    const height = shell()?.offsetHeight ?? 0;
+    if (heights.at(-1) !== height) heights.push(height);
+    const show = words("unread") ? "could not be read" : drawn();
+    if (shows.at(-1) !== show) shows.push(show);
+    if (watching) requestAnimationFrame(look);
+  };
+  look();
+  return () => {
+    watching = false;
+    return { heights, shows };
+  };
+}
+
+/**
+ * What the page of the record's frame tells the window once it has drawn at `height`, which the
+ * shell's scheme, serving none here, never does. The first report comes before the page counts as drawn.
+ */
+async function drawBody(height: number): Promise<void> {
+  const size = { type: "resize", width: 640, height };
+  await sayFromBody([
+    { type: "ready" },
+    { ...size, initialized: false },
+    { ...size, initialized: true },
+  ]);
+}
+/** A person's press on one of the page's own rows, which leaves `open` open and the page at `height`. */
+const pressBodyRow = (open: string[], height: number) =>
+  sayFromBody([
+    { type: "request", id: 1, verb: "action", action: "record-sections", value: { open } },
+    { type: "resize", width: 640, height, initialized: true, live: true },
+  ]);
+async function sayFromBody(messages: Record<string, unknown>[]): Promise<void> {
+  const frame = () => inRecord("body")?.querySelector("iframe");
+  await expect.poll(() => frame()?.title).toBeTruthy();
+  await commands.evaluateInFrame(
+    { title: frame()?.title as string },
+    `(said) => { for (const message of said) parent.postMessage(message, "*"); }`,
+    messages.map((message) => ({
+      fm: FRAME_BRIDGE_VERSION,
+      document: `${opened}-page`,
+      ...message,
+    })),
+  );
+}
+
+test("a record opens before its details arrive, with what the Tasks list says of the task", async () => {
+  carries = true;
+  const bring = holdDetails();
   opened = "survey-coast";
   await openAnew();
   await expect.poll(drawn).toBe("a skeleton");
@@ -245,46 +350,142 @@ test("a press held on a record's key keeps it under the pointer while the record
   expect(place()).not.toEqual(pressed);
 });
 
-// Intent: #3286's review, "on Cards and Activity the frame is the whole body, so keep the bars until it
-// has drawn", and a skeleton is never for good. The frame never draws under this bridge.
-test("a record opened on Activity keeps its skeleton for its body, and no longer than the stage waits", async () => {
+// Intent: #3286's reviews, "on Cards and Activity the frame is the whole body, so keep the bars until it
+// has drawn", "let the record change its size once, not twice", and a skeleton is never for good.
+test("a record on Activity keeps its skeleton for its body, no longer than the stage waits, and its height until the body draws", async () => {
+  await emptyStage();
   carries = true;
-  let bring = () => {};
-  brought = new Promise((resolve) => {
-    bring = resolve;
-  });
+  const bring = holdDetails();
   opened = "stow-sails";
   await openAnew("activity");
   await expect.poll(drawn).toBe("a skeleton");
+  await settled();
+  const seen = watchCard();
   bring();
   await detailsHere();
   expect(drawn()).toBe("a skeleton");
   const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
   await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
+  await settled();
+
+  await drawBody(240);
+  await expect.poll(() => inRecord("body")?.offsetHeight).toBe(240);
+  await settled();
+  expect(pastEdge()).toBeLessThanOrEqual(1);
+  expect(seen().heights, "the skeleton's height, then the one that shows the body").toHaveLength(2);
 });
 
-// Intent: #3286's review, "let the record change its size once, not twice". A running task's use is a
-// reading of its own, which another computer answers after its record's details.
-// Wider words wrap the row of facts and grow the card.
-test("a task's use has the room its words take before another computer has read it", async () => {
+// Intent: #3286's review, "let the record change its size once, not twice", where More was left open:
+// the facts stand above the page, so the card takes their height as they show and a page drawn later scrolls.
+test("a record whose open More draws past its time keeps the height its facts gave it, until a row is pressed", async () => {
+  await emptyStage();
+  const { recordOpenSections } = await import("../../src/renderer/src/cards/cardReadingPlace");
+  carries = true;
+  const bring = holdDetails();
+  opened = "tar-hull";
+  recordOpenSections.set(opened, ["details"]);
+  await openAnew();
+  await expect.poll(drawn).toBe("a skeleton");
+  await settled();
+  const seen = watchCard();
+  bring();
+  const { HOLD_LIMIT_MS } = await import("../../src/renderer/src/app/stage/CardLayer");
+  await expect.poll(drawn, { timeout: HOLD_LIMIT_MS * 2 }).toBe("its details");
+  await settled();
+  expect(pastEdge()).toBeLessThanOrEqual(1);
+
+  await drawBody(100);
+  await expect.poll(() => inRecord("body")?.offsetHeight).toBe(100);
+  await settled();
+  expect(pastEdge(), "the page is there to scroll to").toBeGreaterThan(60);
+  expect(seen().heights, "the skeleton's height, then the facts'").toHaveLength(2);
+
+  const before = shell()?.offsetHeight ?? 0;
+  await pressBodyRow(["details", "knowledge"], 120);
+  await expect.poll(() => shell()?.offsetHeight).toBeGreaterThan(before);
+  expect(pastEdge()).toBeLessThanOrEqual(1);
+});
+
+// Intent: #3286's reviews, "it must say so, and not stay a placeholder" and "let the record change its size
+// once": a record read again goes from saying it could not be read to its details, with no skeleton between.
+test("a record on Activity that comes back says it could not be read until its body has drawn", async () => {
+  await emptyStage();
+  await openRefused("splice-lines", "activity");
+  await settled();
+  const seen = watchCard();
   carries = true;
   brought = Promise.resolve();
-  bridge.answer("inf:computers:resources", {
-    computers: [
-      { computerId: null, label: "Mac mini", reading: { status: "unknown", reason: "missing" } },
-    ],
+  bridge.push("inf:devices:this-mac", controlling("in-reach", 3));
+  await detailsHere();
+  await settled();
+  expect(words("unread")).toBe("This record could not be read.");
+
+  await drawBody(240);
+  await expect.poll(() => words("unread")).toBeUndefined();
+  await settled();
+  expect(pastEdge()).toBeLessThanOrEqual(1);
+  expect(seen()).toEqual({
+    heights: [expect.any(Number), expect.any(Number)],
+    shows: ["could not be read", "its details"],
   });
+});
+
+// Intent: #3286's review, "let the record change its size once, not twice". A task's use and its runs are a
+// reading of their own, asked for at the press so that the record first draws with them.
+test("a running task's use and run are in its record as its details show", async () => {
+  await emptyStage();
+  carries = true;
+  const bring = holdDetails();
+  opened = "drive-piles";
+  bridge.answer("inf:computers:resources", running(opened));
+  await openAnew();
+  await expect.poll(drawn).toBe("a skeleton");
+  await settled();
+  const seen = watchCard();
+  // Only what was asked before the details is answered, so nothing later can have brought the words.
+  bridge.answer("inf:computers:resources", () => new Promise(() => {}));
+  bring();
+  await expect.poll(drawn).toBe("its details");
+  expect(cell("resource-use")?.textContent).toBe(USE_WORDS);
+  expect(cell("load")?.textContent).toBe(RUN_WORDS);
+  await settled();
+  expect(pastEdge()).toBeLessThanOrEqual(1);
+  expect(seen().heights).toHaveLength(2);
+});
+
+// The same intent, where the first mate had yet to read the computer: a first reading comes after the details.
+test("a use and a run read after the record shows are there to scroll to, and leave the card's height alone", async () => {
+  await emptyStage();
+  carries = true;
+  brought = Promise.resolve();
+  bridge.answer("inf:computers:resources", UNREAD);
   opened = "coil-ropes";
   await openAnew();
-  const use = () =>
-    document.querySelector<HTMLElement>(`[data-task-record="${opened}"] [data-task-resource-use]`);
-  await expect.poll(() => use()?.textContent).toBe("Use unavailable");
-  const room = use()?.getBoundingClientRect().width;
+  await expect.poll(() => cell("resource-use")?.textContent).toBe("Use unavailable");
+  await settled();
+  const room = cell("resource-use")?.getBoundingClientRect().width;
+  const seen = watchCard();
 
   bridge.answer("inf:computers:resources", NOTHING_RUNS);
   bridge.push("inf:computers:resources", NOTHING_RUNS);
-  await expect.poll(() => use()?.textContent).toBe("No processes running for this task");
-  expect(use()?.getBoundingClientRect().width).toBe(room);
+  await expect
+    .poll(() => cell("resource-use")?.textContent)
+    .toBe("No processes running for this task");
+  expect(cell("resource-use")?.getBoundingClientRect().width).toBe(room);
+  expect(pastEdge()).toBeLessThanOrEqual(1);
+
+  bridge.answer("inf:computers:resources", running(opened));
+  bridge.push("inf:computers:resources", running(opened));
+  await expect.poll(() => cell("resource-use")?.textContent).toBe(USE_WORDS);
+  expect(cell("load")?.textContent).toBe(RUN_WORDS);
+  await settled();
+  expect(seen().heights).toHaveLength(1);
+  expect(pastEdge()).toBeGreaterThan(1);
+  cell("load")?.scrollIntoView({ block: "nearest" });
+  const card = cardBody()?.getBoundingClientRect();
+  const run = cell("load")?.getBoundingClientRect();
+  expect(run?.top).toBeGreaterThanOrEqual(card?.top ?? Number.NaN);
+  expect(run?.bottom).toBeLessThanOrEqual(card?.bottom ?? Number.NaN);
 });
 
 // Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws

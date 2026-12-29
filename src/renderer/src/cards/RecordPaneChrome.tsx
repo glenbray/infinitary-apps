@@ -102,7 +102,7 @@ export function RecordPaneChrome({
 }: {
   pillTone: RecordPillTone;
   reading: TaskStatusReading | null;
-  /** How many times the record's read failed since it last answered; said only while `reading` is null. */
+  /** How many of the record's reads failed; said only while `reading` is null. */
   failures?: number;
   /** The reason is a start in flight's (`recordStartOf`), drawn plain rather than quiet. */
   startInFlight?: boolean;

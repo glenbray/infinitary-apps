@@ -16,8 +16,15 @@ import { RecordCell } from "./TaskFacts";
  * line, as cells of the task record's row of facts. Live facts, not a claim
  * that a quiet model session has stopped its work.
  */
-export function TaskResourceUse({ taskId }: { taskId: string }) {
-  const [view, setView] = useState<ComputerResourcesView>();
+export function TaskResourceUse({
+  taskId,
+  first,
+}: {
+  taskId: string;
+  /** The readings as they were asked for ahead of these cells, which draw them at once. */
+  first?: ComputerResourcesView | undefined;
+}) {
+  const [view, setView] = useState(first);
   // The first mate's own computer, named from one that controls it.
   const here = useHereAs();
   useEffect(() => {
