@@ -451,7 +451,7 @@ export function RecordCard({
     return () => clearInterval(timer);
   }, [shown?.startAttempt?.phase, shown?.activity, shown?.answerNoteId]);
   const inHand = useMemo(() => taskInHand(taskId), [taskId]);
-  const known = shown ?? (unread ? null : (inHand ?? null));
+  const known = shown ?? inHand ?? null;
   const start = useMemo(() => (known ? recordStartOf(known, clock) : null), [known, clock]);
   // The crew summary's projection of the same read, so both say the same.
   const facts = useMemo(() => {
@@ -523,9 +523,9 @@ export function RecordCard({
       width="100%"
       chrome={
         <RecordPaneChrome
-          reading={facts?.status ?? null}
-          startInFlight={start?.inFlight ?? false}
-          pillTone={known ? recordPillToneOf(known) : "neutral"}
+          reading={(!unread && facts?.status) || null}
+          startInFlight={!unread && (start?.inFlight ?? false)}
+          pillTone={known && !unread ? recordPillToneOf(known) : "neutral"}
           failures={failures}
           taskKey={known?.key ?? null}
           keyLink={known?.key ? <RecordTaskKey task={known} /> : undefined}

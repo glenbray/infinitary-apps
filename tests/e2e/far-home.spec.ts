@@ -7,7 +7,15 @@ import { buildPairingLink, parsePairingLink } from "../../src/shared/devices";
 import { scratchDir } from "../helpers/scratchDirs";
 import { slowLink } from "../helpers/slowLink";
 import { type LaunchedApp, launchApp } from "./launch";
-import { expandDock, expectRecordBody, nowRow, openGroup, pressRow, recordCard } from "./rails";
+import {
+  atRest,
+  expandDock,
+  expectRecordBody,
+  nowRow,
+  openGroup,
+  pressRow,
+  recordCard,
+} from "./rails";
 import { shownCard, shownEntry } from "./stack";
 
 /**
@@ -15,7 +23,8 @@ import { shownCard, shownEntry } from "./stack";
  * is far away": "opening tasks in the side panel, should not wait for a round
  * trip before they respond". The link stops carrying the home's bytes down
  * before the press, so whatever the window then shows it shows without the
- * home's answer, on a machine of any speed.
+ * home's answer, on a machine of any speed. #3286's review: "the record grows
+ * as its parts arrive, so nothing may move away under a press".
  */
 
 const TITLE = "Repaint the harbour office door";
@@ -102,9 +111,20 @@ test("a window far from its home opens a task's record at the press, and fills i
     await expect(recordCard(page).locator("[data-record-title]")).toHaveText(TITLE);
     await expect(recordCard(page).locator("[data-record-skeleton]")).toBeVisible();
 
+    const control = recordCard(page).locator("[data-record-key] [data-task-key]");
+    await atRest(page, control);
+    const at = await control.boundingBox();
+    if (!at) throw new Error("the record's key is not on screen");
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
     slowed.slowTo(FAST);
     await expectRecordBody(page);
     await expect(recordCard(page).locator("[data-record-skeleton]")).toHaveCount(0);
+    await atRest(page, control);
+    expect(await control.boundingBox(), "the pressed key stays under the pointer").toEqual(at);
+    await page.mouse.up();
+    // Let go, the card takes the height the press held back, about its own centre.
+    await expect.poll(async () => (await control.boundingBox())?.y).toBeLessThan(at.y);
     // The card grew with its details: nothing of them is left past its edge.
     const body = recordCard(page).locator("[data-card-body]");
     await expect

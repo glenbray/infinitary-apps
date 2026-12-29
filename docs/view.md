@@ -840,6 +840,7 @@ On macOS it dials through macOS's own nc, as every device does (`docs/devices.md
 
 A row whose task has no card lights and opens its record at the press, however far away the first mate's computer is.
 The record shows the key, title and status from the Tasks list over a skeleton until its details arrive (`docs/renderer.md`, "Replacement presentation and the prepared successor").
+If the connection drops first, the record keeps its key and title, says it could not be read and offers Try again, and it is read by itself once the connection is back.
 Resting the pointer on the row until its summary opens reads the details ahead of the click; once they are in the window, the record opens whole, with no skeleton.
 Rows with a card to show still wait for the first mate's computer when that card has to come back first: one put aside, a question put off with Not now, and a card away for its critique or advice.
 
@@ -1083,8 +1084,9 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
 - `tests/e2e/far-home.spec.ts`:
   over a link that stops carrying the other computer's answers,
   a row whose task has no card opens its record at the press,
-  over a skeleton its details replace once the answers are carried again.
-- `tests/browser/record-read-again.test.tsx`: a record opened before its details arrive shows what the Tasks list says of the task, and one whose details the window holds waits for its body, unseen.
+  over a skeleton its details replace once the answers are carried again,
+  and a press on the record as they arrive holds it still until the release.
+- `tests/browser/record-read-again.test.tsx`: a record opened before its details arrive shows what the Tasks list says of the task, one whose link goes first says it could not be read and keeps its key and title, and one whose details the window holds waits for its body, unseen.
 - `tests/e2e/view-home-moved.spec.ts`: the other Mac starts again at another address, which no address the window keeps names; the window refuses another computer announcing Infinitary with a key of its own, comes back by the other Mac's announcement, keeps its new address, and that Mac pairs nothing new.
 - `tests/e2e/view.spec.ts`, "a Mac joined at its first launch also runs that Mac's work": the home standing in another Mac for each app, a link pasted at first launch joins a Mac that controls and, its work started, is in reach to run work; a Mac a command added opens Infinitary there and controls with no first launch and no new link, and its Leave says it stops its work too.
 - `src/core/devices/firstMates.test.ts`: the list saved whole, `home.json` kept for an older version and none on a computer with its own first mate, an older version's join and leave followed, and the fallback after losing the shown one; its bounded check runs every sequence of up to four steps, each cut short at every write or delete, and holds that a cut-short save leaves the list as before or after, that leaving one never changes another's grant, that work runs for at most one, and that the shown one is always kept.

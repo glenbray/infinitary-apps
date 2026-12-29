@@ -94,7 +94,8 @@ test("a refused record is read again by Try again, from the keyboard, as often a
 
   carries = true;
   await pressFromKeyboard();
-  await expect.poll(() => words("title")).toBe("Chart the harbour");
+  await expect.poll(() => words("unread")).toBeUndefined();
+  expect(words("title")).toBe("Chart the harbour");
   expect(tryAgain()).toBeNull();
 });
 
@@ -104,8 +105,8 @@ test("a refused record is read by itself once the link is back, with nothing els
 
   carries = true;
   bridge.push("inf:devices:this-mac", controlling("in-reach", 1));
-  await expect.poll(() => words("title")).toBe("Sound the channel");
-  expect(words("unread")).toBeUndefined();
+  await expect.poll(() => words("unread")).toBeUndefined();
+  expect(words("title")).toBe("Sound the channel");
 });
 
 // Intent: INF-17245, an open page stops having whole records built that it does not show: a part's
@@ -159,6 +160,27 @@ test("a record opens before its details arrive, with what the Tasks list says of
   bring();
   await expect.poll(() => words("goal")).toContain("Chart the coast from the cape.");
   expect(drawn()).toBe("its details");
+});
+
+// Intent: #3286's review, "a record whose details never come, since the connection dropped: it must
+// say so, and not stay a placeholder".
+test("a record whose link goes while its details are on their way says so, and keeps its name", async () => {
+  carries = true;
+  let drop = () => {};
+  brought = new Promise((_, reject) => {
+    drop = () => reject(new Error("The connection to the other Mac went mid-request."));
+  });
+  opened = "light-beacon";
+  await openAnew();
+  await expect.poll(drawn).toBe("a skeleton");
+
+  drop();
+  await expect.poll(() => words("unread")).toBe("This record could not be read.");
+  expect(words("status")).toBe("Not loaded");
+  expect(tryAgain()).not.toBeNull();
+  expect(inRecord("skeleton")).toBeNull();
+  expect(words("title")).toBe("Light the beacon");
+  expect(words("key")).toBe(await keyOf(opened));
 });
 
 // Intent: INF-510, a record appears once, at the height it keeps. Its body's frame never draws

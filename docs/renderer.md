@@ -229,6 +229,7 @@ A task record is ready once its own record has loaded and its body frame has dra
 Opened on an empty stage it stays unseen until then (`selectSlots`' `waits`), so it appears once at the height it keeps.
 In a window that controls another computer the record's details are a round trip away, so a record whose details the window does not hold yet is ready at the press instead (`ahead`).
 It shows the key, title and status the Tasks list has (`taskInHand`) over a skeleton (`RecordSkeleton`), and its card grows as the details and then the body arrive.
+When the link goes first, the read fails, and the record keeps its key and title and says it could not be read, with Try again, in the skeleton's place.
 While waiting for readiness, the unseen incoming entry lays out at its natural height, both on an empty stage and when replacing a card.
 The shell still holds the previous drawing’s rectangle, but does not constrain the incoming entry to that height: a body frame below the held scroller’s visible edge would get no drawing frames and could not report readiness.
 When Info's facts push the body frame below the card's scroller, the record is ready once those facts are drawn (`useBodyOutOfSight`, INF-8653).
