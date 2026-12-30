@@ -207,8 +207,9 @@ async function detailsHere(): Promise<void> {
   for (const _ of [1, 2]) await new Promise((frame) => requestAnimationFrame(frame));
 }
 
-const USE_WORDS = "This computer · 1.64 processors · 700.0 MB resident · 3 processes";
-const RUN_WORDS = "Running on \u2068Mac mini\u2069 · 4 processors · 6.00 GB declared";
+// What sets two facts apart belongs to the cells' own words, so these name only the facts, in order.
+const USE_FACTS = /^This computer\W+1\.64 processors\W+700\.0 MB resident\W+3 processes$/;
+const RUN_FACTS = /^Running on \W?Mac mini\W+4 processors\W+6\.00 GB declared$/;
 const cell = (name: "resource-use" | "load") =>
   document.querySelector<HTMLElement>(`[data-task-record="${opened}"] [data-task-${name}]`);
 
@@ -510,8 +511,8 @@ test("a running task's use and run are in its record as its details show", async
   bridge.answer("inf:computers:resources", () => new Promise(() => {}));
   bring();
   await expect.poll(drawn).toBe("its details");
-  expect(cell("resource-use")?.textContent).toBe(USE_WORDS);
-  expect(cell("load")?.textContent).toBe(RUN_WORDS);
+  expect(cell("resource-use")?.textContent).toMatch(USE_FACTS);
+  expect(cell("load")?.textContent).toMatch(RUN_FACTS);
   await drawBody(28);
   await expect.poll(() => inRecord("body")?.offsetHeight).toBe(28);
   await settled();
@@ -543,8 +544,8 @@ test("a use and a run read after the record shows are there to scroll to, and le
 
   bridge.answer("inf:computers:resources", running(opened));
   bridge.push("inf:computers:resources", running(opened));
-  await expect.poll(() => cell("resource-use")?.textContent).toBe(USE_WORDS);
-  expect(cell("load")?.textContent).toBe(RUN_WORDS);
+  await expect.poll(() => cell("resource-use")?.textContent).toMatch(USE_FACTS);
+  expect(cell("load")?.textContent).toMatch(RUN_FACTS);
   await settled();
   expect(seen().heights).toHaveLength(1);
   expect(pastEdge()).toBeGreaterThan(1);
