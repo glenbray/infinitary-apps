@@ -17,6 +17,7 @@ import { presentTask } from "@shared/taskWaiting";
 import { taskWaitStatus } from "@shared/taskWaits";
 import { RIGOR_LABELS } from "@shared/vocabulary";
 import { type ComponentProps, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { windowSeen } from "../ambient/windowSeen";
 import { bringForwardHeld } from "../app/bringForwardHeld";
 import { usePrivateVersion } from "../app/PrivateText";
 import { drawsSecretBars, secretDrawn, secretState, showSecret } from "../app/privateOnScreen";
@@ -284,8 +285,9 @@ export function RecordCard({
     setFirstUse(undefined);
     let here = true;
     // The home answers in the order it is asked, and keeps this reading while crew work runs: asked
-    // before the details, a running task's use is there as its record first draws.
-    if (far)
+    // before the details, a running task's use is there as its record first draws. Unseen, it is
+    // left to the Use cell, which asks once the window is seen.
+    if (far && windowSeen.now())
       void window.infinitary.devices.resourcesForUse().then(
         (use) => {
           if (here) setFirstUse(use);

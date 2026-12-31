@@ -926,7 +926,7 @@ title and status from the Tasks list over a skeleton until its details arrive,
 and its card changes its height once,
 when they take the skeleton's place (`docs/renderer.md`,
 "Replacement presentation and the prepared successor").
-The window asks what the computers use as it asks for the details,
+A window that can be seen asks what the computers use as it asks for the details,
 so a running task's use and run are usually there with them;
 read later,
 they leave the card's height alone and the card scrolls to them.
@@ -936,7 +936,11 @@ says it could not be read and offers Try again,
 and it is read by itself once the connection is back;
 those words stay until its details can take their place.
 Resting the pointer on the row until its summary opens reads the details ahead of the click; once they are in the window, the record opens whole, with no skeleton.
-Rows with a card to show still wait for the first mate's computer when that card has to come back first: one put aside, a question put off with Not now, and a card away for its critique or advice.
+A row that stands for a put-aside card with no task brings that card to the front at the press (`primitives/predicted-changes.md`).
+A task's row still waits for the first mate's computer before a card that has to come back first takes the front:
+one put aside,
+a question put off with Not now,
+and a card away for its critique or advice.
 
 ### When the first mate moves
 
@@ -1194,6 +1198,7 @@ The first-launch gate stays derived (`docs/first-launch.md`); the line only says
   one that comes back after a failed read says so until its details take the words' place, even past that time,
   and keeps them in sight when it turns to Cards before its body draws,
   a running task's use and run are there with its details,
+  one opened while its window is hidden asks for no use until the window is seen,
   one read later leaves the card's height alone and is there to scroll to,
   and one whose details the window holds waits for its body,
   unseen.

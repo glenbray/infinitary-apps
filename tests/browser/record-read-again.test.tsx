@@ -3,7 +3,7 @@ import { FRAME_BRIDGE_VERSION } from "@shared/plugins/bridge";
 import type { ComputerResourcesView } from "@shared/resources";
 import type { TaskDetail } from "@shared/tasks";
 import type { ThisMac } from "@shared/thisMac";
-import { beforeAll, expect, test } from "vitest";
+import { beforeAll, expect, onTestFinished, test } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
@@ -563,6 +563,28 @@ test("a use and a run read after the record shows are there to scroll to, and le
   await expect
     .poll(() => shell()?.offsetHeight, { message: "the card follows a row pressed in it" })
     .toBeGreaterThan(before);
+});
+
+// Intent: docs/helper/readings-rest-unseen.md, "a Use cell opened there asks when the window is first seen":
+// what a hidden window asks keeps the computers sampled for nobody.
+test("a record opened while its window is hidden asks for no use until the window is seen", async () => {
+  await emptyStage();
+  carries = true;
+  brought = Promise.resolve();
+  opened = "drive-piles";
+  bridge.answer("inf:computers:resources", running(opened));
+  const { usePresence } = await import("../../src/renderer/src/ambient/presence");
+  usePresence.setState({ away: true });
+  onTestFinished(() => usePresence.setState({ away: false }));
+  const before = bridge.requests("inf:computers:resources").length;
+  const askedSince = () => bridge.requests("inf:computers:resources").length - before;
+  await openAnew();
+  await expect.poll(() => cell("resource-use")).not.toBeNull();
+  expect(askedSince()).toBe(0);
+
+  usePresence.setState({ away: false });
+  await expect.poll(() => cell("resource-use")?.textContent).toMatch(USE_FACTS);
+  expect(askedSince()).toBe(1);
 });
 
 // Intent: docs/keyboard.md, every feature works from the keyboard. Chromium draws no page that lies below
